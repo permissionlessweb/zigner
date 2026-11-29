@@ -13,12 +13,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.parity.signer.uniffi.encodeToQr
 import io.parity.signer.uniffi.releaseSigningPubkey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import net.rotko.zigner.components.base.PrimaryButtonWide
 import net.rotko.zigner.components.qrcode.AnimatedQrKeysInfo
@@ -46,6 +48,16 @@ fun ReleaseKeyScreen(
 ) {
 	var pubkeyHex by remember { mutableStateOf("") }
 	var error by remember { mutableStateOf("") }
+	var copied by remember { mutableStateOf(false) }
+	val context = LocalContext.current
+
+	// Reset the "Copied" confirmation after a moment.
+	LaunchedEffect(copied) {
+		if (copied) {
+			delay(1500)
+			copied = false
+		}
+	}
 
 	LaunchedEffect(Unit) {
 		try {
@@ -85,11 +97,37 @@ fun ReleaseKeyScreen(
 				style = SignerTypeface.BodyM,
 			)
 		} else if (pubkeyHex.isNotEmpty()) {
-			Text(
-				text = "Public key",
-				color = MaterialTheme.colors.textTertiary,
-				style = SignerTypeface.BodyM,
-			)
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				Text(
+					text = "Public key",
+					color = MaterialTheme.colors.textTertiary,
+					style = SignerTypeface.BodyM,
+					modifier = Modifier.weight(1f),
+				)
+				// Copy the canonical lowercase hex (no grouping, no case
+				// change), so it round-trips into the release-key assembly.
+				Text(
+					text = if (copied) "Copied" else "Copy",
+					color = MaterialTheme.colors.primary,
+					style = SignerTypeface.LabelM,
+					modifier = Modifier
+						.clip(RectangleShape)
+						.clickable(enabled = !copied) {
+							val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+								as? android.content.ClipboardManager
+							if (cm != null) {
+								cm.setPrimaryClip(
+									android.content.ClipData.newPlainText("release public key", pubkeyHex),
+								)
+								copied = true
+							}
+						}
+						.padding(horizontal = 12.dp, vertical = 8.dp),
+				)
+			}
 			Spacer(Modifier.padding(top = 8.dp))
 			Text(
 				text = pubkeyHex.chunked(8).joinToString(" ").uppercase(),
