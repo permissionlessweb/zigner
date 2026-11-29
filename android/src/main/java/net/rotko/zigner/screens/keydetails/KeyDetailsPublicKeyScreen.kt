@@ -127,7 +127,7 @@ fun KeyDetailsPublicKeyScreen(
 	val isFvkNetwork = isFvkNetwork(model.networkInfo.networkLogo)
 	val isZcash = model.networkInfo.networkLogo.lowercase().contains("zcash")
 	val isPenumbra = model.networkInfo.networkLogo.lowercase().contains("penumbra")
-	var showFvk by remember { mutableStateOf(true) }
+	var showFvk by remember { mutableStateOf(false) }
 	var showFvkCompatInfo by remember { mutableStateOf(false) }
 	// Zcash diversified address state
 	var diversifierIndex by remember { mutableIntStateOf(0) }
@@ -135,10 +135,24 @@ fun KeyDetailsPublicKeyScreen(
 	var zcashAccount by remember { mutableIntStateOf(0) }
 	var showTransparent by remember { mutableStateOf(false) }
 
-	// Auto-request FVK for Penumbra/Zcash on first load
-	LaunchedEffect(isFvkNetwork) {
-		if (isFvkNetwork && fvkResult == null && !fvkLoading) {
-			onRequestFvk(0u)
+	// Open on Receive: load the receive address for the network (no viewing
+	// key export). Zcash derives the index-0 diversified address and falls
+	// back to the stored unified address until it arrives; Penumbra derives a
+	// fresh receive address. Cosmos uses model.qrData directly.
+	LaunchedEffect(isFvkNetwork, isZcash, isPenumbra) {
+		if (!isFvkNetwork) return@LaunchedEffect
+		when {
+			isZcash -> onRequestZcashDiversifiedAddress(0u)
+			isPenumbra -> onRequestPenumbraFreshReceive()
+		}
+	}
+
+	// Fetch the export data only once the FVK tab is shown, so opening the
+	// screen never prepares an FVK QR. Guarded so tab toggling does not
+	// re-export; account switches request their own FVK from the handler.
+	LaunchedEffect(showFvk) {
+		if (isFvkNetwork && showFvk && fvkResult == null && !fvkLoading) {
+			onRequestFvk(if (isZcash) zcashAccount.toUInt() else 0u)
 		}
 	}
 
