@@ -97,6 +97,17 @@ private fun isCosmosNetwork(networkLogo: String): Boolean {
 		logo.contains("celestia") || logo.contains("cosmos")
 }
 
+// ZIP-32 hardened account indices are below 2^31.
+private const val ZCASH_MAX_ACCOUNT = 0x7fffffff
+
+/**
+ * Move the Zcash account selector by [delta], clamped to the valid ZIP-32
+ * range [0, 2^31-1]. Keeps the header from ever showing a negative account and
+ * the index handed to derivation a valid, non-wrapping value.
+ */
+internal fun clampedZcashAccount(current: Int, delta: Int): Int =
+	(current.toLong() + delta).coerceIn(0L, ZCASH_MAX_ACCOUNT.toLong()).toInt()
+
 /**
  * Default main screen with list Seeds/root keys
  */
@@ -507,8 +518,8 @@ fun KeyDetailsPublicKeyScreen(
 								style = SignerTypeface.LabelM,
 								color = MaterialTheme.colors.primary,
 								modifier = Modifier
-									.clickable(enabled = !fvkLoading) {
-										zcashAccount--
+									.clickable(enabled = !fvkLoading && zcashAccount > 0) {
+										zcashAccount = clampedZcashAccount(zcashAccount, -1)
 										onRequestFvk(zcashAccount.toUInt())
 									}
 									.padding(horizontal = 12.dp, vertical = 10.dp)
@@ -521,8 +532,8 @@ fun KeyDetailsPublicKeyScreen(
 							modifier = Modifier
 								.clip(RectangleShape)
 								.background(MaterialTheme.colors.pink500)
-								.clickable(enabled = !fvkLoading) {
-									zcashAccount++
+								.clickable(enabled = !fvkLoading && zcashAccount < ZCASH_MAX_ACCOUNT) {
+									zcashAccount = clampedZcashAccount(zcashAccount, 1)
 									onRequestFvk(zcashAccount.toUInt())
 								}
 								.padding(horizontal = 16.dp, vertical = 10.dp)
