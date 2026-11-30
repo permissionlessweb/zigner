@@ -6238,6 +6238,7 @@ dependencies = [
  "hex",
  "nom",
  "raptorq",
+ "sha2 0.10.8",
  "thiserror 1.0.69",
  "transaction_parsing",
 ]
@@ -7416,6 +7417,8 @@ dependencies = [
  "oslog",
  "parser",
  "pbkdf2 0.12.2",
+ "penumbra-sdk-proto",
+ "penumbra-sdk-transaction",
  "qr_reader_phone",
  "qrcode_static",
  "rand 0.10.3",

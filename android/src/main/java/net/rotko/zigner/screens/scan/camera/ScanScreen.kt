@@ -69,7 +69,7 @@ fun ScanScreen(
 		// Each refusal names what this device is missing; the camera reads
 		// a kind of code once the device holds something it is used with.
 		val message = when {
-			cap == ScanCapability.SUBSTRATE || cap == ScanCapability.COSMOS ->
+			cap == ScanCapability.SUBSTRATE ->
 				policyContext.getString(R.string.scan_unsupported_request)
 			viewModel.policyLookupFailed ->
 				"Couldn't read this device's keys, so only recovery and updates are on."
@@ -77,6 +77,7 @@ fun ScanScreen(
 				ScanCapability.PENUMBRA -> "No Penumbra key on this device."
 				ScanCapability.ZCASH -> "No Zcash key or FROST wallet on this device."
 				ScanCapability.FROST -> "No FROST wallet on this device."
+				ScanCapability.COSMOS -> "No Cosmos key on this device."
 				ScanCapability.AUTH -> "No key on this device."
 				else -> "Zigner doesn't read ${cap.label} codes."
 			}

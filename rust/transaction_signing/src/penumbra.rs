@@ -285,6 +285,61 @@ pub fn verify_effect_hash(
     Ok(())
 }
 
+/// Default number of accounts (0..N) searched per seed when locating the key
+/// that owns a sign request.
+pub const PENUMBRA_DEFAULT_MAX_ACCOUNTS: u32 = 8;
+
+/// Key located by [`find_matching_spend_key`]: index into the supplied seed
+/// list, the matching account, and the derived spend key (zeroized on drop).
+#[cfg(feature = "penumbra")]
+pub struct PenumbraKeyMatch {
+    pub seed_index: usize,
+    pub account: u32,
+    pub spend_key: SpendKeyBytes,
+}
+
+pub fn find_matching_spend_key(
+    plan_bytes: &[u8],
+    qr_effect_hash: &[u8; 64],
+    seed_phrases: &[&str],
+    max_accounts: u32,
+) -> Result<Option<PenumbraKeyMatch>> {
+    use penumbra_keys::keys::{Bip44Path, SeedPhrase, SpendKey};
+    use penumbra_proto::DomainType;
+    use penumbra_transaction::plan::TransactionPlan;
+    use std::str::FromStr;
+    use subtle::ConstantTimeEq;
+
+    let plan = TransactionPlan::decode(plan_bytes)
+        .map_err(|e| Error::PenumbraKeyDerivation(format!("failed to decode plan: {e}")))?;
+
+    for (seed_index, phrase_str) in seed_phrases.iter().enumerate() {
+        // skip seeds that are not valid penumbra phrases rather than failing
+        let Ok(phrase) = SeedPhrase::from_str(phrase_str) else {
+            continue;
+        };
+        for account in 0..max_accounts {
+            let sk = SpendKey::from_seed_phrase_bip44(phrase.clone(), &Bip44Path::new(account));
+            let computed = match plan.effect_hash(sk.full_viewing_key()) {
+                Ok(h) => h,
+                Err(e) => {
+                    return Err(Error::PenumbraKeyDerivation(format!(
+                        "failed to compute effect hash: {e}"
+                    )))
+                }
+            };
+            if computed.as_bytes().ct_eq(qr_effect_hash).unwrap_u8() == 1 {
+                return Ok(Some(PenumbraKeyMatch {
+                    seed_index,
+                    account,
+                    spend_key: SpendKeyBytes(sk.to_bytes().0),
+                }));
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// Accounts `0..PENUMBRA_ACCOUNT_SEARCH` are tried when a sign request does not
 /// name one. Eight covers the accounts a device exports. A later QR version can
 /// carry the account index and skip the search.

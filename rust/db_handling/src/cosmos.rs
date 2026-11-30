@@ -121,17 +121,61 @@ pub struct CosmosChainInfo {
 
 /// Known chains. Order matters only for documentation.
 pub const KNOWN_COSMOS_CHAINS: &[CosmosChainInfo] = &[
-    CosmosChainInfo { name: "cosmos", prefix: PREFIX_COSMOS, coin_type: SLIP0044_COSMOS },
-    CosmosChainInfo { name: "osmosis", prefix: PREFIX_OSMOSIS, coin_type: SLIP0044_OSMOSIS },
-    CosmosChainInfo { name: "noble", prefix: PREFIX_NOBLE, coin_type: SLIP0044_NOBLE },
-    CosmosChainInfo { name: "celestia", prefix: PREFIX_CELESTIA, coin_type: SLIP0044_CELESTIA },
-    CosmosChainInfo { name: "terra", prefix: PREFIX_TERRA, coin_type: SLIP0044_TERRA },
-    CosmosChainInfo { name: "kava", prefix: PREFIX_KAVA, coin_type: SLIP0044_KAVA },
-    CosmosChainInfo { name: "secret", prefix: PREFIX_SECRET, coin_type: SLIP0044_SECRET },
-    CosmosChainInfo { name: "injective", prefix: PREFIX_INJECTIVE, coin_type: SLIP0044_INJECTIVE },
-    CosmosChainInfo { name: "terp", prefix: PREFIX_TERP, coin_type: SLIP0044_TERP },
-    CosmosChainInfo { name: "juno", prefix: PREFIX_JUNO, coin_type: SLIP0044_JUNO },
-    CosmosChainInfo { name: "atomone", prefix: PREFIX_ATOMONE, coin_type: SLIP0044_ATOMONE },
+    CosmosChainInfo {
+        name: "cosmos",
+        prefix: PREFIX_COSMOS,
+        coin_type: SLIP0044_COSMOS,
+    },
+    CosmosChainInfo {
+        name: "osmosis",
+        prefix: PREFIX_OSMOSIS,
+        coin_type: SLIP0044_OSMOSIS,
+    },
+    CosmosChainInfo {
+        name: "noble",
+        prefix: PREFIX_NOBLE,
+        coin_type: SLIP0044_NOBLE,
+    },
+    CosmosChainInfo {
+        name: "celestia",
+        prefix: PREFIX_CELESTIA,
+        coin_type: SLIP0044_CELESTIA,
+    },
+    CosmosChainInfo {
+        name: "terra",
+        prefix: PREFIX_TERRA,
+        coin_type: SLIP0044_TERRA,
+    },
+    CosmosChainInfo {
+        name: "kava",
+        prefix: PREFIX_KAVA,
+        coin_type: SLIP0044_KAVA,
+    },
+    CosmosChainInfo {
+        name: "secret",
+        prefix: PREFIX_SECRET,
+        coin_type: SLIP0044_SECRET,
+    },
+    CosmosChainInfo {
+        name: "injective",
+        prefix: PREFIX_INJECTIVE,
+        coin_type: SLIP0044_INJECTIVE,
+    },
+    CosmosChainInfo {
+        name: "terp",
+        prefix: PREFIX_TERP,
+        coin_type: SLIP0044_TERP,
+    },
+    CosmosChainInfo {
+        name: "juno",
+        prefix: PREFIX_JUNO,
+        coin_type: SLIP0044_JUNO,
+    },
+    CosmosChainInfo {
+        name: "atomone",
+        prefix: PREFIX_ATOMONE,
+        coin_type: SLIP0044_ATOMONE,
+    },
 ];
 
 /// Look up a known chain by its exact (case-sensitive) chain name.
@@ -142,12 +186,16 @@ pub fn cosmos_chain_info(network_name: &str) -> Option<&'static CosmosChainInfo>
 /// Bech32 prefix for a chain name; unknown names fall back to `cosmos`
 /// (unchanged legacy behaviour).
 pub fn prefix_for_network(network_name: &str) -> &'static str {
-    cosmos_chain_info(network_name).map(|c| c.prefix).unwrap_or(PREFIX_COSMOS)
+    cosmos_chain_info(network_name)
+        .map(|c| c.prefix)
+        .unwrap_or(PREFIX_COSMOS)
 }
 
 /// SLIP-0044 coin type for a chain name; unknown names default to 118.
 pub fn coin_type_for_network(network_name: &str) -> u32 {
-    cosmos_chain_info(network_name).map(|c| c.coin_type).unwrap_or(SLIP0044_COSMOS)
+    cosmos_chain_info(network_name)
+        .map(|c| c.coin_type)
+        .unwrap_or(SLIP0044_COSMOS)
 }
 
 /// Human-readable part of a bech32 address, lowercased, or `None` if the
@@ -161,7 +209,9 @@ pub fn bech32_prefix_of(address: &str) -> Option<String> {
 pub fn is_valid_bech32_prefix(prefix: &str) -> bool {
     !prefix.is_empty()
         && prefix.len() <= 83
-        && prefix.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && prefix
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
         && bech32::Hrp::parse(prefix).is_ok()
 }
 
@@ -408,7 +458,12 @@ mod tests {
     #[test]
     fn explicit_prefix_matches_table_and_roundtrips() {
         let key = derive_cosmos_key(TEST_MNEMONIC, 118, 0, 0).unwrap();
-        for (name, prefix) in [("osmosis", "osmo"), ("juno", "juno"), ("atomone", "atone"), ("terp", "terp")] {
+        for (name, prefix) in [
+            ("osmosis", "osmo"),
+            ("juno", "juno"),
+            ("atomone", "atone"),
+            ("terp", "terp"),
+        ] {
             let a = pubkey_to_bech32_address(&key.public_key, name).unwrap();
             let b = pubkey_to_bech32_with_prefix(&key.public_key, prefix).unwrap();
             assert_eq!(a, b);

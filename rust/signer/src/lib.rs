@@ -31,6 +31,11 @@ use zcash_transparent as _;
 
 pub mod age_backup;
 pub mod auth;
+pub mod ed25519_ffi;
+pub use ed25519_ffi::{
+    chacha20poly1305_open, chacha20poly1305_seal, ed25519_pubkey_from_seed, ed25519_sign,
+    ed25519_verify,
+};
 pub mod backup;
 mod ffi_types;
 pub mod frost_backup;
@@ -1298,13 +1303,12 @@ fn export_cosmos_accounts(
     // with its own prefix and coin type.
     let name = network_name.to_lowercase();
     let legacy_chains: Vec<(&str, &str)> = cosmos_export_chains();
-    let extra: Option<(&'static str, &'static str, u32)> = if name.is_empty()
-        || legacy_chains.iter().any(|(id, _)| *id == name)
-    {
-        None
-    } else {
-        cosmos_chain_info(&name).map(|c| (c.name, c.prefix, c.coin_type))
-    };
+    let extra: Option<(&'static str, &'static str, u32)> =
+        if name.is_empty() || legacy_chains.iter().any(|(id, _)| *id == name) {
+            None
+        } else {
+            cosmos_chain_info(&name).map(|c| (c.name, c.prefix, c.coin_type))
+        };
     let coin_type = extra.map(|(_, _, c)| c).unwrap_or(SLIP0044_COSMOS);
 
     let key = derive_cosmos_key(seed_phrase, coin_type, account_index, 0).map_err(|e| {
@@ -1320,12 +1324,11 @@ fn export_cosmos_accounts(
     // signable on this device at the matching address_index and recoverable
     // from the seed. This is the rotation backbone - see the note in
     // db_handling::cosmos::derive_cosmos_account_xpub.
-    let xpub =
-        derive_cosmos_account_xpub(seed_phrase, coin_type, account_index).map_err(|e| {
-            ErrorDisplayed::Str {
-                s: format!("Failed to derive Cosmos xpub: {e}"),
-            }
-        })?;
+    let xpub = derive_cosmos_account_xpub(seed_phrase, coin_type, account_index).map_err(|e| {
+        ErrorDisplayed::Str {
+            s: format!("Failed to derive Cosmos xpub: {e}"),
+        }
+    })?;
 
     // Generate addresses for supported chains (filter by network_name if specified)
     let chains: Vec<(&str, &str)> = if let Some((id, prefix, _)) = extra {
@@ -1398,10 +1401,11 @@ fn parse_cosmos_sign_request(qr_hex: &str) -> Result<CosmosSignRequest, ErrorDis
         s: format!("Failed to parse Cosmos QR: {e}"),
     })?;
 
-    let display =
-        CosmosSignDocDisplay::from_sign_bytes(&req.sign_doc_bytes).map_err(|e| ErrorDisplayed::Str {
+    let display = CosmosSignDocDisplay::from_sign_bytes(&req.sign_doc_bytes).map_err(|e| {
+        ErrorDisplayed::Str {
             s: format!("Failed to parse sign doc: {e}"),
-        })?;
+        }
+    })?;
 
     let msgs = display
         .msgs
@@ -1447,9 +1451,11 @@ fn sign_cosmos_transaction(
             s: format!("Failed to re-parse QR: {e}"),
         })?;
 
-    if let Some(binding) = granter_binding(&req.sign_doc_bytes).map_err(|e| ErrorDisplayed::Str {
-        s: format!("Failed to parse sign doc: {e}"),
-    })? {
+    if let Some(binding) =
+        granter_binding(&req.sign_doc_bytes).map_err(|e| ErrorDisplayed::Str {
+            s: format!("Failed to parse sign doc: {e}"),
+        })?
+    {
         let shown = request.msgs.first();
         let card_ok = request.msgs.len() == 1
             && request.chain_id.is_empty()
@@ -1724,9 +1730,10 @@ fn cosmos_public_key_for_signers(
         extract_signers, granter_binding, CosmosSignRequest as InternalRequest,
     };
 
-    let req = InternalRequest::from_qr_hex(&request.raw_qr_hex).map_err(|e| ErrorDisplayed::Str {
-        s: format!("Failed to re-parse QR: {e}"),
-    })?;
+    let req =
+        InternalRequest::from_qr_hex(&request.raw_qr_hex).map_err(|e| ErrorDisplayed::Str {
+            s: format!("Failed to re-parse QR: {e}"),
+        })?;
     let signers = if granter_binding(&req.sign_doc_bytes)
         .map_err(|e| ErrorDisplayed::Str {
             s: format!("Failed to parse sign doc: {e}"),
@@ -1779,7 +1786,11 @@ fn encode_cworch_signature(
     if max_fragment_len == 0 && single.len() <= ONE_CODE_LIMIT {
         return Ok(vec![single]);
     }
-    let fragment = if max_fragment_len == 0 { 200 } else { max_fragment_len as usize };
+    let fragment = if max_fragment_len == 0 {
+        200
+    } else {
+        max_fragment_len as usize
+    };
     let mut encoder = ur::ur::Encoder::new(&payload, fragment, "cworch-sig").map_err(|e| {
         ErrorDisplayed::Str {
             s: format!("Failed to create UR encoder: {e:?}"),
@@ -1911,6 +1922,118 @@ fn sign_penumbra_transaction(
         &plan.delegator_vote_randomizers,
         &plan.lqt_vote_randomizers,
         &spend_key,
+    )
+    .map_err(|e| ErrorDisplayed::Str {
+        s: format!("Signing failed: {e}"),
+    })?;
+
+    // Encode as QR response bytes
+    auth_data.encode().map_err(|e| ErrorDisplayed::Str {
+        s: format!("Encode failed: {e}"),
+    })
+}
+
+/// Error returned when no seed/account on the device reproduces the effect hash.
+pub const PENUMBRA_NO_MATCHING_KEY: &str = "No key on this device owns this request";
+
+/// Sign a Penumbra transaction with whichever seed/account owns it. The sign
+/// QR carries no key identifier, so we search seeds x accounts
+/// `0..max_accounts` (0 => default) for the FVK that reproduces the QR's
+/// effect hash; that recomputation is also the security check.
+fn sign_penumbra_transaction_any(
+    seed_names: Vec<String>,
+    mut seed_phrases: Vec<String>,
+    request: PenumbraSignRequest,
+    max_accounts: u32,
+) -> Result<PenumbraSignResult, ErrorDisplayed> {
+    use transaction_signing::penumbra::{
+        find_matching_spend_key, verify_effect_hash, PENUMBRA_DEFAULT_MAX_ACCOUNTS,
+    };
+    use zeroize::Zeroize;
+
+    let result = (|| {
+        if seed_names.len() != seed_phrases.len() {
+            return Err(ErrorDisplayed::Str {
+                s: "seed_names and seed_phrases length mismatch".to_string(),
+            });
+        }
+        let max_accounts = if max_accounts == 0 {
+            PENUMBRA_DEFAULT_MAX_ACCOUNTS
+        } else {
+            max_accounts
+        };
+        let (plan, effect_hash) = penumbra_plan_and_hash(&request)?;
+        let phrases: Vec<&str> = seed_phrases.iter().map(String::as_str).collect();
+        let found = find_matching_spend_key(&plan.plan_bytes, &effect_hash, &phrases, max_accounts)
+            .map_err(|e| ErrorDisplayed::Str {
+                s: format!("Key search failed: {e}"),
+            })?
+            .ok_or_else(|| ErrorDisplayed::Str {
+                s: PENUMBRA_NO_MATCHING_KEY.to_string(),
+            })?;
+
+        // defence in depth: re-run the canonical verification on the chosen key
+        verify_effect_hash(&plan.plan_bytes, &effect_hash, &found.spend_key).map_err(|e| {
+            ErrorDisplayed::Str {
+                s: format!("Effect hash verification failed: {e}"),
+            }
+        })?;
+
+        let signature = penumbra_sign_with(&plan, effect_hash, &found.spend_key)?;
+        Ok(PenumbraSignResult {
+            signature,
+            seed_name: seed_names[found.seed_index].clone(),
+            seed_index: found.seed_index as u32,
+            account: found.account,
+        })
+    })();
+
+    for p in seed_phrases.iter_mut() {
+        p.zeroize();
+    }
+    result
+}
+
+fn penumbra_plan_and_hash(
+    request: &PenumbraSignRequest,
+) -> Result<
+    (
+        transaction_parsing::penumbra::PenumbraTransactionPlan,
+        [u8; 64],
+    ),
+    ErrorDisplayed,
+> {
+    use transaction_parsing::penumbra::parse_penumbra_transaction;
+
+    // Re-parse to get the full plan data
+    let plan =
+        parse_penumbra_transaction(&request.raw_qr_hex).map_err(|e| ErrorDisplayed::Str {
+            s: format!("Failed to parse Penumbra QR: {e}"),
+        })?;
+
+    let effect_hash = plan.effect_hash.ok_or_else(|| ErrorDisplayed::Str {
+        s: "No effect hash in QR".to_string(),
+    })?;
+    // Only a plan the review screen can show is ever signed (every signing
+    // path, single-seed or owning-key search, goes through here).
+    review_penumbra_qr(&plan, &[])?;
+    Ok((plan, effect_hash))
+}
+
+fn penumbra_sign_with(
+    plan: &transaction_parsing::penumbra::PenumbraTransactionPlan,
+    effect_hash: [u8; 64],
+    spend_key: &transaction_parsing::penumbra::SpendKeyBytes,
+) -> Result<Vec<u8>, ErrorDisplayed> {
+    use transaction_parsing::penumbra::sign_transaction;
+
+    // Sign the transaction
+    let auth_data = sign_transaction(
+        effect_hash,
+        &plan.spend_randomizers,
+        &plan.delegator_vote_randomizers,
+        &plan.lqt_vote_randomizers,
+        spend_key,
     )
     .map_err(|e| ErrorDisplayed::Str {
         s: format!("Signing failed: {e}"),
@@ -5809,13 +5932,25 @@ mod multichain_cosmos_tests {
         ("terp", "morocco-1", "terp", "uthiol"),
     ];
 
-    fn roundtrip(qr_chain: &str, chain_id: &str, prefix: &str, denom: &str, ext: Option<&CosmosQrExtension>) {
+    fn roundtrip(
+        qr_chain: &str,
+        chain_id: &str,
+        prefix: &str,
+        denom: &str,
+        ext: Option<&CosmosQrExtension>,
+    ) {
         let (acct, idx) = (1u32, 2u32);
         let key = derive_cosmos_key(M, 118, acct, idx).unwrap();
         let addr = pubkey_to_bech32_with_prefix(&key.public_key, prefix).unwrap();
         assert!(addr.starts_with(&format!("{prefix}1")), "{addr}");
         let d = doc(chain_id, &addr, denom);
-        let qr = hex::encode(encode_cosmos_sign_request(acct, qr_chain, d.as_bytes(), idx, ext));
+        let qr = hex::encode(encode_cosmos_sign_request(
+            acct,
+            qr_chain,
+            d.as_bytes(),
+            idx,
+            ext,
+        ));
 
         let req = parse_cosmos_sign_request(&qr).unwrap();
         assert_eq!(req.chain_id, chain_id);
@@ -5825,7 +5960,10 @@ mod multichain_cosmos_tests {
         assert_eq!(req.msgs[0].amount, format!("1000 {denom}"));
         assert_eq!(req.msgs[0].recipient, addr);
 
-        assert_eq!(cosmos_public_key_for_signers(M, req.clone()).unwrap(), hex::encode(key.public_key));
+        assert_eq!(
+            cosmos_public_key_for_signers(M, req.clone()).unwrap(),
+            hex::encode(key.public_key)
+        );
         let sig = sign_cosmos_transaction(M, req).unwrap();
         let expect = sign_cosmos_amino(&key.secret_key, d.as_bytes()).unwrap();
         assert_eq!(sig, expect.to_vec());
@@ -5852,21 +5990,49 @@ mod multichain_cosmos_tests {
 
     #[test]
     fn extension_prefix_and_coin_type() {
-        let ext = CosmosQrExtension { coin_type: Some(118), bech32_prefix: Some("juno".into()) };
+        let ext = CosmosQrExtension {
+            coin_type: Some(118),
+            bech32_prefix: Some("juno".into()),
+        };
         roundtrip("juno", "juno-1", "juno", "ujuno", Some(&ext));
 
         // coin type 330 from the extension
         let key = derive_cosmos_key(M, 330, 0, 0).unwrap();
         let addr = pubkey_to_bech32_with_prefix(&key.public_key, "terra").unwrap();
         let d = doc("phoenix-1", &addr, "uluna");
-        let ext = CosmosQrExtension { coin_type: Some(330), bech32_prefix: None };
-        let qr = hex::encode(encode_cosmos_sign_request(0, "whatever", d.as_bytes(), 0, Some(&ext)));
+        let ext = CosmosQrExtension {
+            coin_type: Some(330),
+            bech32_prefix: None,
+        };
+        let qr = hex::encode(encode_cosmos_sign_request(
+            0,
+            "whatever",
+            d.as_bytes(),
+            0,
+            Some(&ext),
+        ));
         let sig = sign_cosmos_transaction(M, parse_cosmos_sign_request(&qr).unwrap()).unwrap();
-        assert_eq!(sig, sign_cosmos_amino(&key.secret_key, d.as_bytes()).unwrap().to_vec());
+        assert_eq!(
+            sig,
+            sign_cosmos_amino(&key.secret_key, d.as_bytes())
+                .unwrap()
+                .to_vec()
+        );
         // table coin type for "terra" without extension also works
-        let qr = hex::encode(encode_cosmos_sign_request(0, "terra", d.as_bytes(), 0, None));
+        let qr = hex::encode(encode_cosmos_sign_request(
+            0,
+            "terra",
+            d.as_bytes(),
+            0,
+            None,
+        ));
         let sig = sign_cosmos_transaction(M, parse_cosmos_sign_request(&qr).unwrap()).unwrap();
-        assert_eq!(sig, sign_cosmos_amino(&key.secret_key, d.as_bytes()).unwrap().to_vec());
+        assert_eq!(
+            sig,
+            sign_cosmos_amino(&key.secret_key, d.as_bytes())
+                .unwrap()
+                .to_vec()
+        );
     }
 
     #[test]
@@ -5884,7 +6050,12 @@ mod multichain_cosmos_tests {
         assert_eq!(req.msgs[0].msg_type, "Create Validator");
         assert!(!req.msgs[0].blind);
         let sig = sign_cosmos_transaction(M, req).unwrap();
-        assert_eq!(sig, sign_cosmos_amino(&key.secret_key, d.as_bytes()).unwrap().to_vec());
+        assert_eq!(
+            sig,
+            sign_cosmos_amino(&key.secret_key, d.as_bytes())
+                .unwrap()
+                .to_vec()
+        );
 
         // a tampered card is refused
         let mut t = parse_cosmos_sign_request(&qr).unwrap();
@@ -5900,15 +6071,26 @@ mod multichain_cosmos_tests {
         {
             let foreign = account_to_operator(&far).unwrap();
             let d2 = d.replace(&valoper, &foreign);
-            let qr2 = hex::encode(encode_cosmos_sign_request(0, "terp", d2.as_bytes(), 0, None));
-            let err = sign_cosmos_transaction(M, parse_cosmos_sign_request(&qr2).unwrap()).unwrap_err();
+            let qr2 = hex::encode(encode_cosmos_sign_request(
+                0,
+                "terp",
+                d2.as_bytes(),
+                0,
+                None,
+            ));
+            let err =
+                sign_cosmos_transaction(M, parse_cosmos_sign_request(&qr2).unwrap()).unwrap_err();
             assert!(format!("{err:?}").contains("Source mismatch"), "{err:?}");
         }
     }
 
     #[test]
     fn wrong_signer_still_rejected() {
-        let d = doc("juno-1", "juno1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqzz9vml", "ujuno");
+        let d = doc(
+            "juno-1",
+            "juno1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqzz9vml",
+            "ujuno",
+        );
         let qr = hex::encode(encode_cosmos_sign_request(0, "juno", d.as_bytes(), 0, None));
         let err = sign_cosmos_transaction(M, parse_cosmos_sign_request(&qr).unwrap()).unwrap_err();
         assert!(format!("{err:?}").contains("Source mismatch"), "{err:?}");
@@ -5919,7 +6101,12 @@ mod multichain_cosmos_tests {
         use db_handling::cosmos::derive_cosmos_account_xpub;
         let key = derive_cosmos_key(M, 118, account_index, 0).unwrap();
         let xpub = derive_cosmos_account_xpub(M, 118, account_index).unwrap();
-        let all = [("osmosis", "osmo"), ("noble", "noble"), ("celestia", "celestia"), ("terp", "terp")];
+        let all = [
+            ("osmosis", "osmo"),
+            ("noble", "noble"),
+            ("celestia", "celestia"),
+            ("terp", "terp"),
+        ];
         let addrs: Vec<_> = all
             .iter()
             .filter(|(id, _)| filter.is_empty() || *id == filter)
@@ -5957,6 +6144,55 @@ mod multichain_cosmos_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn penumbra_sign_any_reports_no_matching_key() {
+        use bip39::{Language, Mnemonic, MnemonicType};
+        // throwaway seeds generated in-test
+        let a = Mnemonic::new(MnemonicType::Words24, Language::English)
+            .phrase()
+            .to_string();
+        let b = Mnemonic::new(MnemonicType::Words24, Language::English)
+            .phrase()
+            .to_string();
+        use penumbra_proto::DomainType;
+        // empty plan + effect hash no key can produce
+        let plan = penumbra_transaction::plan::TransactionPlan::default().encode_to_vec();
+        let qr = format!(
+            "53031000{}{}{}00000000",
+            hex::encode((plan.len() as u32).to_le_bytes()),
+            hex::encode(&plan),
+            "aa".repeat(64)
+        );
+        // built directly: parse_penumbra_sign_request needs the app DB for
+        // own receive addresses
+        let request = super::PenumbraSignRequest {
+            chain_id: String::new(),
+            effect_hash_hex: "aa".repeat(64),
+            spend_count: 0,
+            vote_count: 0,
+            lqt_vote_count: 0,
+            raw_qr_hex: qr,
+            expiry_height: 0,
+            fee: String::new(),
+            memo: String::new(),
+            lines: vec![],
+        };
+        let err = super::sign_penumbra_transaction_any(
+            vec!["A".into(), "B".into()],
+            vec![a.clone(), b],
+            request.clone(),
+            0,
+        )
+        .unwrap_err();
+        assert!(
+            format!("{:?}", err).contains(super::PENUMBRA_NO_MATCHING_KEY),
+            "{:?}",
+            err
+        );
+        let err = super::sign_penumbra_transaction_any(vec![], vec![a], request, 0).unwrap_err();
+        assert!(format!("{:?}", err).contains("length mismatch"));
+    }
+
     #[test]
     fn cosmos_export_includes_terp() {
         let chains = super::cosmos_export_chains();

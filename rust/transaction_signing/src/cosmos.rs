@@ -142,26 +142,25 @@ impl CosmosSignRequest {
         // Optional trailing address_index (4 bytes LE). Absent = 0, keeping QRs
         // that predate fresh-address derivation valid. Any other trailing length
         // is a malformed/ambiguous payload and is rejected.
-        let address_index = match bytes.len() - offset {
-            0 => 0,
-            n if n == 4 || (n > 4 && bytes[offset + 4] == COSMOS_EXT_MAGIC) => {
-                if n > 4 {
-                    // validate the optional v1 extension; contents are read by
-                    // `CosmosQrExtension::from_qr_hex`.
-                    CosmosQrExtension::parse(&bytes[offset + 4..])?;
+        let address_index =
+            match bytes.len() - offset {
+                0 => 0,
+                n if n == 4 || (n > 4 && bytes[offset + 4] == COSMOS_EXT_MAGIC) => {
+                    if n > 4 {
+                        // validate the optional v1 extension; contents are read by
+                        // `CosmosQrExtension::from_qr_hex`.
+                        CosmosQrExtension::parse(&bytes[offset + 4..])?;
+                    }
+                    u32::from_le_bytes(bytes[offset..offset + 4].try_into().map_err(|_| {
+                        Error::Other(anyhow::anyhow!("failed to read address index"))
+                    })?)
                 }
-                u32::from_le_bytes(
-                    bytes[offset..offset + 4]
-                        .try_into()
-                        .map_err(|_| Error::Other(anyhow::anyhow!("failed to read address index")))?,
-                )
-            }
-            n => {
-                return Err(Error::Other(anyhow::anyhow!(
-                    "trailing data after sign doc ({n} extra bytes)"
-                )))
-            }
-        };
+                n => {
+                    return Err(Error::Other(anyhow::anyhow!(
+                        "trailing data after sign doc ({n} extra bytes)"
+                    )))
+                }
+            };
 
         Ok(CosmosSignRequest {
             account_index,
@@ -230,7 +229,10 @@ impl CosmosQrExtension {
                 return Err(err("bad prefix length"));
             }
             let p = std::str::from_utf8(&b[o..o + n]).map_err(|_| err("prefix not UTF-8"))?;
-            if !p.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) {
+            if !p
+                .bytes()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+            {
                 return Err(err("prefix must be lowercase alphanumeric"));
             }
             ext.bech32_prefix = Some(p.to_string());
@@ -264,7 +266,8 @@ impl CosmosQrExtension {
     /// Errors exactly when `CosmosSignRequest::from_qr_hex` errors.
     pub fn from_qr_hex(hex: &str) -> Result<Option<Self>> {
         let req = CosmosSignRequest::from_qr_hex(hex)?;
-        let bytes = hex::decode(hex).map_err(|e| Error::Other(anyhow::anyhow!("invalid hex: {e}")))?;
+        let bytes =
+            hex::decode(hex).map_err(|e| Error::Other(anyhow::anyhow!("invalid hex: {e}")))?;
         let end = 3 + 4 + 1 + req.chain_name.len() + 4 + req.sign_doc_bytes.len() + 4;
         if bytes.len() <= end {
             return Ok(None);
@@ -308,7 +311,9 @@ fn format_coin(c: &serde_json::Value) -> String {
 
 fn allowance_spend(v: &serde_json::Value) -> String {
     match v["allowance"]["value"]["spend_limit"].as_array() {
-        Some(coins) if !coins.is_empty() => coins.iter().map(format_coin).collect::<Vec<_>>().join(", "),
+        Some(coins) if !coins.is_empty() => {
+            coins.iter().map(format_coin).collect::<Vec<_>>().join(", ")
+        }
         _ => "unlimited".to_string(),
     }
 }
@@ -330,7 +335,9 @@ fn validate_coin(c: &serde_json::Value) -> Result<()> {
         return Err(Error::Other(anyhow::anyhow!("invalid fee denom '{d}'")));
     }
     if a.is_empty() || !a.bytes().all(|x| x.is_ascii_digit()) {
-        return Err(Error::Other(anyhow::anyhow!("invalid fee amount '{a}' for {d}")));
+        return Err(Error::Other(anyhow::anyhow!(
+            "invalid fee amount '{a}' for {d}"
+        )));
     }
     Ok(())
 }
@@ -451,14 +458,16 @@ const DEC_ONE: u128 = 1_000_000_000_000_000_000;
 fn dec_scaled(s: &str) -> Result<u128> {
     let bad = || staking_err(format!("invalid rate '{s}'"));
     let (int, frac) = s.split_once('.').unwrap_or((s, ""));
-    if !is_digits(int) || int.len() > 2 || frac.len() > 18 || !(frac.is_empty() || is_digits(frac)) {
+    if !is_digits(int) || int.len() > 2 || frac.len() > 18 || !(frac.is_empty() || is_digits(frac))
+    {
         return Err(bad());
     }
     let mut f = frac.to_string();
     while f.len() < 18 {
         f.push('0');
     }
-    let v = int.parse::<u128>().map_err(|_| bad())? * DEC_ONE + f.parse::<u128>().map_err(|_| bad())?;
+    let v =
+        int.parse::<u128>().map_err(|_| bad())? * DEC_ONE + f.parse::<u128>().map_err(|_| bad())?;
     if v > DEC_ONE {
         return Err(staking_err(format!("rate '{s}' is above 100%")));
     }
@@ -531,7 +540,10 @@ fn consensus_pubkey(v: &serde_json::Value) -> Result<Vec<u8>> {
         .and_then(decode_b64)
         .ok_or_else(|| staking_err("consensus pubkey is not base64".to_string()))?;
     if key.len() != 32 {
-        return Err(staking_err(format!("consensus pubkey is {} bytes, not 32", key.len())));
+        return Err(staking_err(format!(
+            "consensus pubkey is {} bytes, not 32",
+            key.len()
+        )));
     }
     Ok(key)
 }
@@ -600,7 +612,9 @@ fn operator_line(valoper: &str, bound: Option<&str>) -> Option<String> {
     let owner = bound?;
     match account_to_operator(owner) {
         Ok(op) if op == valoper => Some(format!("operator = owner bound to this slot ({owner})")),
-        _ => Some(format!("WARNING: operator is NOT the owner bound to this slot ({owner})")),
+        _ => Some(format!(
+            "WARNING: operator is NOT the owner bound to this slot ({owner})"
+        )),
     }
 }
 
@@ -683,11 +697,15 @@ fn validate_msg(m: &serde_json::Value, depth: usize) -> Result<()> {
             let max = dec_scaled(req_str(c, "max_rate")?)?;
             let change = dec_scaled(req_str(c, "max_change_rate")?)?;
             if rate > max || change > max {
-                return Err(staking_err("commission rate or max change is above max rate".into()));
+                return Err(staking_err(
+                    "commission rate or max change is above max rate".into(),
+                ));
             }
             let min_self = req_str(v, "min_self_delegation")?;
             if !is_digits(min_self) {
-                return Err(staking_err(format!("invalid min_self_delegation '{min_self}'")));
+                return Err(staking_err(format!(
+                    "invalid min_self_delegation '{min_self}'"
+                )));
             }
             opt_str(v, "delegator_address")?;
             operator_to_account(req_str(v, "validator_address")?)?;
@@ -695,11 +713,19 @@ fn validate_msg(m: &serde_json::Value, depth: usize) -> Result<()> {
             check_coin(&v["value"], "self-delegation")?;
             let amt = v["value"]["amount"].as_str().unwrap_or("");
             if digits_cmp(amt, min_self) == std::cmp::Ordering::Less {
-                return Err(staking_err("self-delegation is below min self delegation".into()));
+                return Err(staking_err(
+                    "self-delegation is below min self delegation".into(),
+                ));
             }
         }
         "cosmos-sdk/MsgEditValidator" => {
-            for f in ["moniker", "identity", "website", "security_contact", "details"] {
+            for f in [
+                "moniker",
+                "identity",
+                "website",
+                "security_contact",
+                "details",
+            ] {
                 opt_str(&v["description"], f)?;
             }
             let r = opt_str(v, "commission_rate")?;
@@ -1248,7 +1274,10 @@ fn grant_cards(value: &serde_json::Value) -> Vec<CosmosMsg> {
                 .collect()
         }
         "wasm/ContractExecutionAuthorization" => {
-            let grants = auth["value"]["grants"].as_array().cloned().unwrap_or_default();
+            let grants = auth["value"]["grants"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
             if grants.is_empty() {
                 return vec![grant_fallback(&grantee, auth_type, &heading, auth)];
             }
@@ -1265,9 +1294,7 @@ fn grant_cards(value: &serde_json::Value) -> Vec<CosmosMsg> {
                                 .join(", ")
                         })
                         .unwrap_or_default();
-                    let calls = grant["limit"]["value"]["remaining"]
-                        .as_str()
-                        .unwrap_or("");
+                    let calls = grant["limit"]["value"]["remaining"].as_str().unwrap_or("");
                     CosmosMsg {
                         msg_type: "Execute".to_string(),
                         recipient: contract,
@@ -1371,9 +1398,14 @@ fn present_body(raw: &str) -> String {
             let shown = shown_value(&value);
             join_encoded(shown, &format!("$\n{original}\n"))
         }
-        Shown::Binary { n, preview, original } => {
-            join_encoded(format!("binary, {n} bytes, {preview}"), &format!("$\n{original}\n"))
-        }
+        Shown::Binary {
+            n,
+            preview,
+            original,
+        } => join_encoded(
+            format!("binary, {n} bytes, {preview}"),
+            &format!("$\n{original}\n"),
+        ),
     }
 }
 
@@ -1408,7 +1440,11 @@ fn walk_value(value: &serde_json::Value, path: &str, encoded: &mut String) -> se
                     encoded.push('\n');
                     walk_value(&inner, path, encoded)
                 }
-                Shown::Binary { n, preview, original } => {
+                Shown::Binary {
+                    n,
+                    preview,
+                    original,
+                } => {
                     encoded.push_str(path);
                     encoded.push('\n');
                     encoded.push_str(&original);
@@ -1427,7 +1463,10 @@ fn walk_value(value: &serde_json::Value, path: &str, encoded: &mut String) -> se
         serde_json::Value::Object(map) => {
             let mut out = serde_json::Map::new();
             for (key, item) in map {
-                out.insert(key.clone(), walk_value(item, &format!("{path}.{key}"), encoded));
+                out.insert(
+                    key.clone(),
+                    walk_value(item, &format!("{path}.{key}"), encoded),
+                );
             }
             serde_json::Value::Object(out)
         }
@@ -1439,7 +1478,11 @@ enum Shown {
     Keep,
     Wasm(usize),
     Decoded(serde_json::Value, String),
-    Binary { n: usize, preview: String, original: String },
+    Binary {
+        n: usize,
+        preview: String,
+        original: String,
+    },
 }
 
 fn classify(value: &str) -> Shown {
@@ -1448,7 +1491,10 @@ fn classify(value: &str) -> Shown {
         return Shown::Keep;
     }
     let hex_body = compact.strip_prefix("0x").unwrap_or(&compact);
-    if hex_body.len() >= 16 && hex_body.len() % 2 == 0 && hex_body.chars().all(|c| c.is_ascii_hexdigit()) {
+    if hex_body.len() >= 16
+        && hex_body.len() % 2 == 0
+        && hex_body.chars().all(|c| c.is_ascii_hexdigit())
+    {
         if let Ok(bytes) = hex::decode(hex_body) {
             return interpret(&bytes, false, value);
         }
@@ -1494,9 +1540,10 @@ fn printable_text(bytes: &[u8]) -> Option<String> {
     if text.is_empty() {
         return None;
     }
-    let printable = text.chars().filter(|c| {
-        matches!(c, '\t' | '\n' | '\r') || ('\u{20}'..='\u{7e}').contains(c)
-    }).count();
+    let printable = text
+        .chars()
+        .filter(|c| matches!(c, '\t' | '\n' | '\r') || ('\u{20}'..='\u{7e}').contains(c))
+        .count();
     if printable * 10 >= text.chars().count() * 9 {
         Some(text.to_string())
     } else {
@@ -1527,8 +1574,16 @@ fn decode_b64(compact: &str) -> Option<Vec<u8>> {
         }
         let a = b64_val(chunk[0])?;
         let b = b64_val(chunk[1])?;
-        let c = if chunk[2] == b'=' { 0 } else { b64_val(chunk[2])? };
-        let d = if chunk[3] == b'=' { 0 } else { b64_val(chunk[3])? };
+        let c = if chunk[2] == b'=' {
+            0
+        } else {
+            b64_val(chunk[2])?
+        };
+        let d = if chunk[3] == b'=' {
+            0
+        } else {
+            b64_val(chunk[3])?
+        };
         out.push((a << 2) | (b >> 4));
         if chunk[2] != b'=' {
             out.push((b << 4) | (c >> 2));
@@ -1700,13 +1755,17 @@ pub fn extract_signers(sign_doc_bytes: &[u8]) -> Result<Vec<String>> {
                     if let Some(d) = v["delegator_address"].as_str().filter(|d| !d.is_empty()) {
                         signers.push(d.to_string());
                     }
-                    signers.push(operator_to_account(v["validator_address"].as_str().unwrap_or(""))?);
+                    signers.push(operator_to_account(
+                        v["validator_address"].as_str().unwrap_or(""),
+                    )?);
                     continue;
                 }
                 Some("cosmos-sdk/MsgEditValidator")
                 | Some("cosmos-sdk/MsgWithdrawValCommission")
                 | Some("cosmos-sdk/MsgWithdrawValidatorCommission") => {
-                    signers.push(operator_to_account(v["validator_address"].as_str().unwrap_or(""))?);
+                    signers.push(operator_to_account(
+                        v["validator_address"].as_str().unwrap_or(""),
+                    )?);
                     continue;
                 }
                 Some("cosmos-sdk/MsgUnjail") => {
@@ -1772,10 +1831,16 @@ mod tests {
         let doc = br#"{"chain_id":"juno-1","memo":"","msgs":[],"fee":{"amount":[{"denom":"ujuno","amount":"5"}],"gas":"1"},"account_number":"0","sequence":"0"}"#;
         let legacy = hex::encode(encode_cosmos_sign_request(1, "juno", doc, 2, None));
         assert_eq!(CosmosQrExtension::from_qr_hex(&legacy).unwrap(), None);
-        let ext = CosmosQrExtension { coin_type: Some(330), bech32_prefix: Some("juno".into()) };
+        let ext = CosmosQrExtension {
+            coin_type: Some(330),
+            bech32_prefix: Some("juno".into()),
+        };
         let with = hex::encode(encode_cosmos_sign_request(1, "juno", doc, 2, Some(&ext)));
         let r = CosmosSignRequest::from_qr_hex(&with).unwrap();
-        assert_eq!((r.account_index, r.address_index, r.chain_name.as_str()), (1, 2, "juno"));
+        assert_eq!(
+            (r.account_index, r.address_index, r.chain_name.as_str()),
+            (1, 2, "juno")
+        );
         assert_eq!(r.sign_doc_bytes, doc.to_vec());
         assert_eq!(CosmosQrExtension::from_qr_hex(&with).unwrap(), Some(ext));
         // malformed trailers still rejected
@@ -1789,14 +1854,26 @@ mod tests {
 
     #[test]
     fn fee_denoms_are_whatever_the_doc_says() {
-        for d in ["uosmo", "ujuno", "uatone", "uthiol", "ibc/27394FB092D2ECCD56123C74F36E4C1F926001CEADA9CA97EA622B25F41E5EB2"] {
-            let doc = format!(r#"{{"chain_id":"x-1","memo":"","msgs":[],"fee":{{"amount":[{{"denom":"{d}","amount":"42"}}],"gas":"1"}}}}"#);
+        for d in [
+            "uosmo",
+            "ujuno",
+            "uatone",
+            "uthiol",
+            "ibc/27394FB092D2ECCD56123C74F36E4C1F926001CEADA9CA97EA622B25F41E5EB2",
+        ] {
+            let doc = format!(
+                r#"{{"chain_id":"x-1","memo":"","msgs":[],"fee":{{"amount":[{{"denom":"{d}","amount":"42"}}],"gas":"1"}}}}"#
+            );
             assert_eq!(fee_denoms(doc.as_bytes()).unwrap(), vec![d.to_string()]);
-            assert_eq!(CosmosSignDocDisplay::from_json(doc.as_bytes()).unwrap().fee, format!("42 {d}"));
+            assert_eq!(
+                CosmosSignDocDisplay::from_json(doc.as_bytes()).unwrap().fee,
+                format!("42 {d}")
+            );
         }
         let bad = br#"{"chain_id":"x","msgs":[],"fee":{"amount":[{"denom":"","amount":"1"}]}}"#;
         assert!(CosmosSignDocDisplay::from_json(bad).is_err());
-        let bad = br#"{"chain_id":"x","msgs":[],"fee":{"amount":[{"denom":"uosmo","amount":"-1"}]}}"#;
+        let bad =
+            br#"{"chain_id":"x","msgs":[],"fee":{"amount":[{"denom":"uosmo","amount":"-1"}]}}"#;
         assert!(CosmosSignDocDisplay::from_json(bad).is_err());
     }
 
@@ -1810,7 +1887,10 @@ mod tests {
         assert_eq!(d.msgs[1].msg_type, "Exec › Send");
         assert_eq!(d.msgs[1].recipient, "juno1dst");
         assert_eq!(d.msgs[2].msg_type, "Exec › Delegate");
-        assert_eq!(extract_signers(doc).unwrap(), vec!["juno1grantee".to_string()]);
+        assert_eq!(
+            extract_signers(doc).unwrap(),
+            vec!["juno1grantee".to_string()]
+        );
     }
 
     #[test]
@@ -1924,7 +2004,10 @@ mod tests {
         let session = CosmosSignDocDisplay::from_sign_bytes(amino).unwrap();
         assert_eq!(session.chain_id, "morocco-1");
         assert_eq!(session.memo, "cw-orch-session:v1");
-        assert_ne!(session.msgs.first().map(|m| m.msg_type.as_str()), Some("Granter"));
+        assert_ne!(
+            session.msgs.first().map(|m| m.msg_type.as_str()),
+            Some("Granter")
+        );
     }
 
     #[test]
@@ -2090,13 +2173,21 @@ mod tests {
             "the contract binary stays off the card"
         );
         assert!(!display.msgs[0].blind);
-        assert_eq!(display.msgs[1].msg_type, "/cosmwasm.wasm.v1.MsgExecuteContract");
+        assert_eq!(
+            display.msgs[1].msg_type,
+            "/cosmwasm.wasm.v1.MsgExecuteContract"
+        );
         assert_eq!(display.msgs[1].recipient, "terp1c");
         assert!(display.msgs[1].detail.contains("uterp"));
-        assert!(display.msgs[1].detail.contains("\"ok\": true") || display.msgs[1].detail.contains("\"ok\":true"));
+        assert!(
+            display.msgs[1].detail.contains("\"ok\": true")
+                || display.msgs[1].detail.contains("\"ok\":true")
+        );
         assert!(display.msgs[1].detail.contains("hello world!!"));
         assert!(display.msgs[1].detail.contains(encoded));
-        assert!(display.msgs[1].detail.contains("68656c6c6f20776f726c642121"));
+        assert!(display.msgs[1]
+            .detail
+            .contains("68656c6c6f20776f726c642121"));
         assert!(!display.msgs[1].blind);
         assert!(extract_signers(&sign_doc).unwrap().is_empty());
     }
@@ -2161,12 +2252,17 @@ mod tests {
         assert!(display.msgs[1].detail.contains("removes the fee allowance"));
         assert!(!display.msgs[1].blind);
         assert_eq!(display.msgs[2].msg_type, "Grant");
-        assert_eq!(display.msgs[2].amount, "/cosmwasm.wasm.v1.MsgExecuteContract");
+        assert_eq!(
+            display.msgs[2].amount,
+            "/cosmwasm.wasm.v1.MsgExecuteContract"
+        );
         assert!(display.msgs[2].detail.contains("1970-01-01T01:24:50Z"));
         assert!(!display.msgs[2].blind);
         assert_eq!(display.msgs[3].msg_type, "Fee grant");
         assert_eq!(display.msgs[3].amount, "25 uterp");
-        assert!(display.msgs[3].detail.contains("expires 1970-01-01T01:24:50Z"));
+        assert!(display.msgs[3]
+            .detail
+            .contains("expires 1970-01-01T01:24:50Z"));
         assert!(!display.msgs[3].blind);
         let signers = extract_signers(&sign_doc).unwrap();
         assert_eq!(signers.len(), 4);
@@ -2230,7 +2326,10 @@ mod tests {
         let display = CosmosSignDocDisplay::from_json(&bytes).unwrap();
         assert_eq!(display.msgs.len(), 3);
         assert_eq!(display.msgs[0].msg_type, "Store code");
-        assert_eq!(display.msgs[0].amount, "ju9Ahn12PPAIbfyQyvU47jXIxbMy4wHFw1YPuCogG6c=");
+        assert_eq!(
+            display.msgs[0].amount,
+            "ju9Ahn12PPAIbfyQyvU47jXIxbMy4wHFw1YPuCogG6c="
+        );
         assert!(!display.msgs[0].blind);
         assert_eq!(display.msgs[1].msg_type, "Store code");
         assert_eq!(display.msgs[2].msg_type, "Execute");
@@ -2252,16 +2351,23 @@ mod tests {
     }
 
     fn morocco(msgs: &str) -> String {
-        format!(r#"{{"account_number":"42","chain_id":"morocco-1","fee":{{"amount":[{{"amount":"40000","denom":"uthiol"}}],"gas":"400000"}},"memo":"","msgs":[{msgs}],"sequence":"3"}}"#)
+        format!(
+            r#"{{"account_number":"42","chain_id":"morocco-1","fee":{{"amount":[{{"amount":"40000","denom":"uthiol"}}],"gas":"400000"}},"memo":"","msgs":[{msgs}],"sequence":"3"}}"#
+        )
     }
 
     /// Exactly what takeoff/create.go aminoCreate writes: no delegator, object pubkey.
     fn create_msg(valoper: &str, pubkey: &str, amount: &str) -> String {
-        format!(r#"{{"type":"cosmos-sdk/MsgCreateValidator","value":{{"commission":{{"max_change_rate":"0.010000000000000000","max_rate":"0.200000000000000000","rate":"0.100000000000000000"}},"description":{{"details":"zcinti","identity":"ABCD1234","moniker":"zcinti2","security_contact":"ops@terp.network","website":"https://terp.network"}},"min_self_delegation":"1","pubkey":{pubkey},"validator_address":"{valoper}","value":{{"amount":"{amount}","denom":"uterp"}}}}}}"#)
+        format!(
+            r#"{{"type":"cosmos-sdk/MsgCreateValidator","value":{{"commission":{{"max_change_rate":"0.010000000000000000","max_rate":"0.200000000000000000","rate":"0.100000000000000000"}},"description":{{"details":"zcinti","identity":"ABCD1234","moniker":"zcinti2","security_contact":"ops@terp.network","website":"https://terp.network"}},"min_self_delegation":"1","pubkey":{pubkey},"validator_address":"{valoper}","value":{{"amount":"{amount}","denom":"uterp"}}}}}}"#
+        )
     }
 
     fn ed_pubkey() -> String {
-        format!(r#"{{"type":"tendermint/PubKeyEd25519","value":"{}"}}"#, cons_b64())
+        format!(
+            r#"{{"type":"tendermint/PubKeyEd25519","value":"{}"}}"#,
+            cons_b64()
+        )
     }
 
     #[test]
@@ -2289,11 +2395,17 @@ mod tests {
             "min self delegation: 1".to_string(),
             "consensus key: ed25519 07070707…07070707".to_string(),
             format!("consensus address: {}", upper_hex(&cons)),
-            format!("valcons: {}", super::bech32_encode("terpvalcons", &cons).unwrap()),
+            format!(
+                "valcons: {}",
+                super::bech32_encode("terpvalcons", &cons).unwrap()
+            ),
         ] {
             assert!(m.detail.contains(&want), "missing {want:?} in {}", m.detail);
         }
-        assert_eq!(extract_signers(doc.as_bytes()).unwrap(), vec![owner.clone()]);
+        assert_eq!(
+            extract_signers(doc.as_bytes()).unwrap(),
+            vec![owner.clone()]
+        );
 
         // pubkey as a JSON-encoded string shows the same card
         let as_str = serde_json::to_string(&ed_pubkey()).unwrap();
@@ -2303,8 +2415,14 @@ mod tests {
 
         // a delegator that differs from the operator is a second, different signer
         let other = terp_acct(1);
-        let with_del = doc.replace(r#""min_self_delegation""#, &format!(r#""delegator_address":"{other}","min_self_delegation""#));
-        assert_eq!(extract_signers(with_del.as_bytes()).unwrap(), vec![other, owner]);
+        let with_del = doc.replace(
+            r#""min_self_delegation""#,
+            &format!(r#""delegator_address":"{other}","min_self_delegation""#),
+        );
+        assert_eq!(
+            extract_signers(with_del.as_bytes()).unwrap(),
+            vec![other, owner]
+        );
     }
 
     #[test]
@@ -2315,7 +2433,11 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&doc).unwrap();
         let msg = &v["msgs"][0]["value"];
         let ok = create_validator_card_with(msg, Some(&owner));
-        assert!(ok.detail.contains("operator = owner bound to this slot"), "{}", ok.detail);
+        assert!(
+            ok.detail.contains("operator = owner bound to this slot"),
+            "{}",
+            ok.detail
+        );
         let bad = create_validator_card_with(msg, Some(&terp_acct(1)));
         assert!(bad.detail.contains("NOT the owner bound"), "{}", bad.detail);
         let none = create_validator_card_with(msg, None);
@@ -2337,16 +2459,29 @@ mod tests {
         let bad = [
             create_msg(&valoper, &ed_pubkey(), "1e6"),
             create_msg(&valoper, &ed_pubkey(), "0"), // below min self delegation 1
-            create_msg(&valoper, &ed_pubkey().replace("PubKeyEd25519", "PubKeySecp256k1"), "5"),
-            create_msg(&valoper, r#"{"type":"tendermint/PubKeyEd25519","value":"AAAA"}"#, "5"),
+            create_msg(
+                &valoper,
+                &ed_pubkey().replace("PubKeyEd25519", "PubKeySecp256k1"),
+                "5",
+            ),
+            create_msg(
+                &valoper,
+                r#"{"type":"tendermint/PubKeyEd25519","value":"AAAA"}"#,
+                "5",
+            ),
             create_msg(&valoper, &ed_pubkey(), "5").replace("\"uterp\"", "\"u\""),
-            create_msg(&valoper, &ed_pubkey(), "5").replace("0.100000000000000000", "0.300000000000000000"),
-            create_msg(&valoper, &ed_pubkey(), "5").replace("0.200000000000000000", "1.500000000000000000"),
+            create_msg(&valoper, &ed_pubkey(), "5")
+                .replace("0.100000000000000000", "0.300000000000000000"),
+            create_msg(&valoper, &ed_pubkey(), "5")
+                .replace("0.200000000000000000", "1.500000000000000000"),
             create_msg(&terp_acct(9), &ed_pubkey(), "5"),
             create_msg(&valoper, &ed_pubkey(), "5").replace("\"moniker\":\"zcinti2\",", ""),
         ];
         for m in bad {
-            assert!(CosmosSignDocDisplay::from_json(morocco(&m).as_bytes()).is_err(), "{m}");
+            assert!(
+                CosmosSignDocDisplay::from_json(morocco(&m).as_bytes()).is_err(),
+                "{m}"
+            );
         }
     }
 
@@ -2355,19 +2490,32 @@ mod tests {
         let owner = terp_acct(9);
         let valoper = account_to_operator(&owner).unwrap();
 
-        let edit = morocco(&format!(r#"{{"type":"cosmos-sdk/MsgEditValidator","value":{{"commission_rate":"0.050000000000000000","description":{{"details":"[do-not-modify]","moniker":"zcinti2b","website":"[do-not-modify]"}},"min_self_delegation":"2","validator_address":"{valoper}"}}}}"#));
+        let edit = morocco(&format!(
+            r#"{{"type":"cosmos-sdk/MsgEditValidator","value":{{"commission_rate":"0.050000000000000000","description":{{"details":"[do-not-modify]","moniker":"zcinti2b","website":"[do-not-modify]"}},"min_self_delegation":"2","validator_address":"{valoper}"}}}}"#
+        ));
         let d = CosmosSignDocDisplay::from_json(edit.as_bytes()).unwrap();
         assert_eq!(d.msgs[0].msg_type, "Edit Validator");
         assert!(!d.msgs[0].blind);
-        assert_eq!(d.msgs[0].detail, "moniker: zcinti2b\ncommission: 5%\nmin self delegation: 2");
-        assert_eq!(extract_signers(edit.as_bytes()).unwrap(), vec![owner.clone()]);
+        assert_eq!(
+            d.msgs[0].detail,
+            "moniker: zcinti2b\ncommission: 5%\nmin self delegation: 2"
+        );
+        assert_eq!(
+            extract_signers(edit.as_bytes()).unwrap(),
+            vec![owner.clone()]
+        );
 
-        let unjail = morocco(&format!(r#"{{"type":"cosmos-sdk/MsgUnjail","value":{{"address":"{valoper}"}}}}"#));
+        let unjail = morocco(&format!(
+            r#"{{"type":"cosmos-sdk/MsgUnjail","value":{{"address":"{valoper}"}}}}"#
+        ));
         let d = CosmosSignDocDisplay::from_json(unjail.as_bytes()).unwrap();
         assert_eq!(d.msgs[0].msg_type, "Unjail Validator");
         assert_eq!(d.msgs[0].recipient, valoper);
         assert!(!d.msgs[0].blind);
-        assert_eq!(extract_signers(unjail.as_bytes()).unwrap(), vec![owner.clone()]);
+        assert_eq!(
+            extract_signers(unjail.as_bytes()).unwrap(),
+            vec![owner.clone()]
+        );
 
         let both = morocco(&format!(
             r#"{{"type":"cosmos-sdk/MsgWithdrawDelegationReward","value":{{"delegator_address":"{owner}","validator_address":"{valoper}"}}}},{{"type":"cosmos-sdk/MsgWithdrawValCommission","value":{{"validator_address":"{valoper}"}}}}"#
@@ -2377,29 +2525,48 @@ mod tests {
         assert_eq!(d.msgs[0].msg_type, "Claim Rewards");
         assert_eq!(d.msgs[1].msg_type, "Withdraw Commission");
         assert!(d.msgs.iter().all(|m| !m.blind));
-        assert_eq!(extract_signers(both.as_bytes()).unwrap(), vec![owner.clone(), owner.clone()]);
+        assert_eq!(
+            extract_signers(both.as_bytes()).unwrap(),
+            vec![owner.clone(), owner.clone()]
+        );
 
         // the long type name is shown the same way
         let long = both.replace("MsgWithdrawValCommission", "MsgWithdrawValidatorCommission");
-        assert_eq!(CosmosSignDocDisplay::from_json(long.as_bytes()).unwrap().msgs[1].msg_type, "Withdraw Commission");
+        assert_eq!(
+            CosmosSignDocDisplay::from_json(long.as_bytes())
+                .unwrap()
+                .msgs[1]
+                .msg_type,
+            "Withdraw Commission"
+        );
 
         // bad edit rate and non-operator unjail fail
-        assert!(CosmosSignDocDisplay::from_json(edit.replace("0.050000000000000000", "5%").as_bytes()).is_err());
-        assert!(CosmosSignDocDisplay::from_json(unjail.replace(&valoper, &owner).as_bytes()).is_err());
+        assert!(CosmosSignDocDisplay::from_json(
+            edit.replace("0.050000000000000000", "5%").as_bytes()
+        )
+        .is_err());
+        assert!(
+            CosmosSignDocDisplay::from_json(unjail.replace(&valoper, &owner).as_bytes()).is_err()
+        );
     }
 
     #[test]
     fn delegate_morocco_validates_amounts() {
         let owner = terp_acct(9);
         let valoper = account_to_operator(&terp_acct(3)).unwrap();
-        let doc = morocco(&format!(r#"{{"type":"cosmos-sdk/MsgDelegate","value":{{"amount":{{"amount":"2500000","denom":"uterp"}},"delegator_address":"{owner}","validator_address":"{valoper}"}}}}"#));
+        let doc = morocco(&format!(
+            r#"{{"type":"cosmos-sdk/MsgDelegate","value":{{"amount":{{"amount":"2500000","denom":"uterp"}},"delegator_address":"{owner}","validator_address":"{valoper}"}}}}"#
+        ));
         let d = CosmosSignDocDisplay::from_json(doc.as_bytes()).unwrap();
         assert_eq!(d.msgs[0].msg_type, "Delegate");
         assert_eq!(d.msgs[0].amount, "2500000 uterp");
         assert_eq!(d.msgs[0].recipient, valoper);
         assert_eq!(extract_signers(doc.as_bytes()).unwrap(), vec![owner]);
         assert!(CosmosSignDocDisplay::from_json(doc.replace("2500000", "-1").as_bytes()).is_err());
-        assert!(CosmosSignDocDisplay::from_json(doc.replace("\"uterp\"", "\"1terp\"").as_bytes()).is_err());
+        assert!(
+            CosmosSignDocDisplay::from_json(doc.replace("\"uterp\"", "\"1terp\"").as_bytes())
+                .is_err()
+        );
     }
 
     #[test]
@@ -2410,5 +2577,66 @@ mod tests {
         assert_eq!(dec_percent("0").unwrap(), "0%");
         assert!(dec_percent("1.000000000000000001").is_err());
         assert!(dec_percent("-0.1").is_err());
+    }
+}
+
+/// The reassembled multi-frame (raptorq) request from the cw-orch-kms
+/// fixture goes through the same limits as a single-frame one.
+#[cfg(test)]
+mod raptorq_fixture_limits {
+    use super::*;
+
+    fn fixture_hex() -> String {
+        let p = format!(
+            "{}/../qr_reader_phone/tests/fixtures/cosmos-raptorq/frames-1000/payload.hex",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        std::fs::read_to_string(p).unwrap().trim().to_string()
+    }
+
+    fn exec_wrap(inner: serde_json::Value, levels: usize) -> serde_json::Value {
+        (0..levels).fold(inner, |m, _| {
+            serde_json::json!({"type":"cosmos-sdk/MsgExec","value":{"grantee":"terp1grantee","msgs":[m]}})
+        })
+    }
+
+    #[test]
+    fn reassembled_payload_passes_limits() {
+        let hex = fixture_hex();
+        assert!(hex.starts_with("530510"));
+        let req = CosmosSignRequest::from_qr_hex(&hex).unwrap();
+        assert_eq!((req.account_index, req.chain_name.as_str()), (0, "terp"));
+        assert!(req.sign_doc_bytes.len() <= MAX_SIGN_DOC_LEN);
+        assert_eq!(req.sign_doc_bytes.len(), 16176);
+        let doc = CosmosSignDocDisplay::from_sign_bytes(&req.sign_doc_bytes).unwrap();
+        // MsgExec{MsgExec{MsgExecuteContract}}: nesting 2 <= MAX_EXEC_DEPTH,
+        // so no exec level collapses into a blind card.
+        assert!(doc.msgs.iter().all(|m| m.msg_type != "Authz Exec (BLIND)"));
+        assert!(doc
+            .msgs
+            .iter()
+            .any(|m| m.msg_type.starts_with("Exec › Exec › ")));
+    }
+
+    #[test]
+    fn oversized_sign_doc_rejected() {
+        let doc = vec![b' '; MAX_SIGN_DOC_LEN + 1];
+        let hex = hex::encode(encode_cosmos_sign_request(0, "terp", &doc, 0, None));
+        assert!(CosmosSignRequest::from_qr_hex(&hex).is_err());
+    }
+
+    #[test]
+    fn too_deep_exec_is_blind() {
+        let leaf = serde_json::json!({"type":"cosmos-sdk/MsgSend","value":{"from_address":"a","to_address":"b","amount":[]}});
+        let ok = cosmos_msgs_from_amino(&exec_wrap(leaf.clone(), MAX_EXEC_DEPTH));
+        assert!(ok.iter().all(|m| m.msg_type != "Authz Exec (BLIND)"));
+        let deep = cosmos_msgs_from_amino(&exec_wrap(leaf, MAX_EXEC_DEPTH + 1));
+        assert!(deep
+            .iter()
+            .any(|m| m.msg_type.ends_with("Authz Exec (BLIND)") && m.blind));
+        assert!(
+            deep[0].blind,
+            "blindness must propagate to the outer header"
+        );
     }
 }

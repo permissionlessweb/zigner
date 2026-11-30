@@ -14,7 +14,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import java.security.PrivateKey
-import java.security.Signature
 import java.util.UUID
 
 internal data class SignedRow(
@@ -36,7 +35,7 @@ internal data class SignedRow(
  */
 internal class KmsGattServer(
 	context: Context,
-	private val material: () -> Pair<java.security.PrivateKey, ByteArray>,
+	private val material: () -> Pair<Ed25519Key, ByteArray>,
 	private val onSigned: (SignedRow) -> Unit,
 	private val onStatus: (String) -> Unit,
 	private val onPeers: (Int) -> Unit = {},
@@ -380,20 +379,10 @@ internal class KmsGattServer(
 					null
 				}
 				0x26.toByte() -> {
-					val phone = importer ?: return null
-					val opened = phone.open(frame.copyOfRange(1, frame.size))
-					try {
-						val pub = Handoff.accept(app, opened)
-						marks.clear()
-						onStatus("Received the moved validator key")
-						byteArrayOf(0x25) + pub
-					} catch (e: Exception) {
-						onStatus("move refused: ${e.message}")
-						null
-					} finally {
-						opened.fill(0)
-						importer = null
-					}
+					// Key moves are phone-to-phone over QR only; key bytes never cross the radio.
+					importer = null
+					onStatus("move refused: keys move phone-to-phone by QR (chain tab > Move out)")
+					null
 				}
 				else -> null
 			}
@@ -423,7 +412,9 @@ internal class KmsGattServer(
 	private fun legacyPub(): ByteArray {
 		val active = SignerRuntime.activeKey(app)
 		val key = ValidatorKeys.list(app).firstOrNull { it.id == active }
-		return if (key != null) ValidatorKeys.materialFor(app, key.id).second else material().second
+		val (k, pub) = if (key != null) ValidatorKeys.materialFor(app, key.id) else material()
+		k.wipe()
+		return pub
 	}
 
 	private fun assemble(current: ByteArray, offset: Int, value: ByteArray): ByteArray {
@@ -498,6 +489,8 @@ internal class KmsGattServer(
 			notify(device, byteArrayOf(0x5e))
 			return
 		}
+		// The KMS only completes a session with the phone the console pinned.
+		PhoneGate.releaseImported(app.filesDir)
 		notify(device, byteArrayOf(0x53))
 	}
 
@@ -557,10 +550,8 @@ internal class KmsGattServer(
 			}
 			Decision.Sign -> Unit
 		}
-		val signer = Signature.getInstance("Ed25519")
-		signer.initSign(ValidatorKeys.materialFor(app, keyId).first)
-		signer.update(parsed.msg)
-		val sig = signer.sign()
+		val signer = ValidatorKeys.materialFor(app, keyId).first
+		val sig = try { signer.sign(parsed.msg) } finally { signer.wipe() }
 		if (sig.size != 64) {
 			onStatus("signature length ${sig.size}")
 			return

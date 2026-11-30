@@ -40,6 +40,8 @@ import io.parity.signer.uniffi.SeedKeysPreview
 import io.parity.signer.uniffi.TransactionType
 import io.parity.signer.uniffi.PenumbraSignRequest
 import io.parity.signer.uniffi.parsePenumbraSignRequest
+import io.parity.signer.uniffi.PenumbraSignResult
+import io.parity.signer.uniffi.signPenumbraTransactionAny
 import io.parity.signer.uniffi.cosmosPublicKeyForSigners
 import io.parity.signer.uniffi.encodeCworchSignature
 import io.parity.signer.uniffi.signPenumbraTransaction as uniffiSignPenumbraTransaction
@@ -570,8 +572,9 @@ class ScanViewModel : ViewModel() {
 						)
 					}
 					is RepoResult.Success -> {
-						val signatureBytes = signPenumbraMatchingSeed(seeds.result, request)
+						val signed = signPenumbraWithOwningKey(seeds.result, request)
 							?: return@launch
+						val signatureBytes = signed.signature
 						penumbraSignatureQr.value = signatureBytes.map { it.toByte() }.toByteArray()
 					}
 				}
@@ -728,10 +731,14 @@ class ScanViewModel : ViewModel() {
 							}
 							is RepoResult.Success -> loaded.result
 						}
-						val sigBytes = signPenumbraMatchingSeed(seeds, req.request)
+						val signed = signPenumbraWithOwningKey(seeds, req.request)
 							?: return@launch
-						val hex = sigBytes.joinToString("") { "%02x".format(it.toByte()) }
-						signatureResult.value = SignatureResult.HexQr(hex, req.networkName)
+						val hex = signed.signature.joinToString("") { "%02x".format(it.toByte()) }
+						signatureResult.value = SignatureResult.HexQr(
+							hex,
+							req.networkName,
+							signedBy = penumbraSignedByLabel(signed),
+						)
 					}
 					is SignRequest.Cosmos -> {
 						val seeds = when (val loaded = seedRepository.getAllSeeds()) {
@@ -882,6 +889,46 @@ private suspend fun signCosmosMatchingKeySet(
 		val phrase = cosmosPhraseForRequest(seeds, request) ?: return null
 		return uniffiSignCosmosTransaction(phrase, request)
 	}
+	/**
+	 * Sign a Penumbra request with whichever key set/account owns it. The QR
+	 * names no key, so Rust tries every seed x accounts 0..7 and keeps the one
+	 * whose FVK reproduces the effect hash (still the security check).
+	 * Preferred/open key set is tried first, then the sorted names.
+	 */
+	private suspend fun signPenumbraWithOwningKey(
+		seeds: Map<String, String>,
+		request: PenumbraSignRequest,
+	): PenumbraSignResult? {
+		if (seeds.isEmpty()) {
+			transactionError.value = LocalErrorSheetModel(
+				title = "No Seed Found",
+				subtitle = "No seed phrase available for signing"
+			)
+			return null
+		}
+		val preferred = ServiceLocator.preferencesRepository.getLastSelectedSeed()
+		val ordered = buildList {
+			if (preferred != null && seeds.containsKey(preferred)) add(preferred)
+			for (name in seedRepository.getLastKnownSeedNames()) {
+				if (name != preferred && seeds.containsKey(name)) add(name)
+			}
+			for (name in seeds.keys) {
+				if (!contains(name)) add(name)
+			}
+		}
+		return withContext(Dispatchers.Default) {
+			signPenumbraTransactionAny(
+				ordered,
+				ordered.map { seeds.getValue(it) },
+				request,
+				0u, // 0 = Rust default (8 accounts)
+			)
+		}
+	}
+
+	private fun penumbraSignedByLabel(signed: PenumbraSignResult): String =
+		"${signed.seedName} · account ${signed.account}"
+
 	/**
 	 * Get the first available seed phrase, or show error and return null.
 	 */
