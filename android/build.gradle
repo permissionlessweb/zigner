@@ -70,6 +70,29 @@ android {
 				"(relative paths resolve against android/ - use an absolute path or android/-relative)")
 		}
 	}
+	// The penumbra identity's own signing key, if one is configured. It falls
+	// back to the release key, which is enough for coexistence: the
+	// application id is what makes the two apps separate.
+	def penumbraSigning = [
+		storeFile:     System.getenv('ZIGNER_PENUMBRA_KEYSTORE'),
+		storePassword: System.getenv('ZIGNER_PENUMBRA_STORE_PASSWORD'),
+		keyAlias:      System.getenv('ZIGNER_PENUMBRA_KEY_ALIAS'),
+		keyPassword:   System.getenv('ZIGNER_PENUMBRA_KEY_PASSWORD'),
+	]
+	def penumbraSigningConfigured = penumbraSigning.values().any { it }
+	if (penumbraSigningConfigured) {
+		def missing = penumbraSigning.findAll { !it.value }.keySet()
+		if (!missing.isEmpty()) {
+			throw new GradleException(
+				"penumbra signing partially configured - missing: ${missing.join(', ')} " +
+				"(ZIGNER_PENUMBRA_* env)")
+		}
+		def resolvedPenumbraStore = file(penumbraSigning.storeFile)
+		if (!resolvedPenumbraStore.exists()) {
+			throw new GradleException(
+				"penumbra keystore not found: ${resolvedPenumbraStore}")
+		}
+	}
 	signingConfigs {
 		release {
 			if (signingConfigured) {
@@ -77,6 +100,18 @@ android {
 				storePassword signingInputs.storePassword
 				keyAlias signingInputs.keyAlias
 				keyPassword signingInputs.keyPassword
+			}
+		}
+		// The penumbra identity may be signed with its own key. Two apps with
+		// different application ids can share a signing key and still
+		// coexist; a separate key is only needed if the two apps are
+		// distributed separately.
+		penumbra {
+			if (penumbraSigningConfigured) {
+				storeFile file(penumbraSigning.storeFile)
+				storePassword penumbraSigning.storePassword
+				keyAlias penumbraSigning.keyAlias
+				keyPassword penumbraSigning.keyPassword
 			}
 		}
 	}
@@ -100,6 +135,32 @@ android {
 				abiFilters 'armeabi-v7a', 'arm64-v8a'
 			}
 			if (signingConfigured) {
+				signingConfig signingConfigs.release
+			}
+		}
+		// A second, independently identified RELEASE build.
+		//
+		// One phone can hold more than one signer, but two apps with the same
+		// application id cannot coexist: installing the second replaces the
+		// first, and the keys of the first go with it. The debug build already
+		// solved that with an id suffix, but a DEBUGGABLE build is not
+		// something to put on a signing phone -- adb can attach to the
+		// process holding the seed.
+		//
+		// So the second identity is a release build with its own application
+		// id and its own label. The two are separate apps: separate data
+		// directories, separate keys, separate BLE sessions. The service UUID
+		// is shared, so the operator picks the pairing code of the app they
+		// mean.
+		penumbra {
+			initWith release
+			applicationIdSuffix ".penumbra"
+			versionNameSuffix "-penumbra"
+			resValue "string", "app_name", "zafu zigner penumbra"
+			matchingFallbacks = ['release']
+			if (penumbraSigningConfigured) {
+				signingConfig signingConfigs.penumbra
+			} else if (signingConfigured) {
 				signingConfig signingConfigs.release
 			}
 		}
