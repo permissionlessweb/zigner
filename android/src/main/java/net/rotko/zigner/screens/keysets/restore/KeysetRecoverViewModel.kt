@@ -90,6 +90,14 @@ class KeysetRecoverViewModel internal constructor(
 			_recoverSeed.update {
 				it.copy(rawUserInput = KeysetRecoverModel.SPACE_CHARACTER.toString())
 			}
+			revalidate(newDraft)
+			return
+		}
+
+		if (_recoverSeed.value.enteredWords.size >= KeysetRecoverModel.WORDS_CAP) {
+			_recoverSeed.update {
+				it.copy(rawUserInput = KeysetRecoverModel.SPACE_CHARACTER.toString())
+			}
 			return
 		}
 
