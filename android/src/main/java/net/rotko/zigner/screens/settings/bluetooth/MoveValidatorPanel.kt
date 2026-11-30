@@ -314,6 +314,22 @@ internal fun PairingCard(onScan: () -> Unit) {
 				context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 			})
 		}
+		if (SignerRuntime.running) {
+			// The console lists every pairing code it can hear, and on a
+			// busy radio that is dozens of them with nothing to tell them
+			// apart. This code is the only thing that identifies THIS phone,
+			// so it has to be on the screen the operator is looking at.
+			Text(
+				"Pairing code  ${SignerRuntime.pairingCode(context)}",
+				style = SignerTypeface.BodyM,
+				color = MaterialTheme.colors.primary,
+			)
+			Text(
+				"Type this into the KMS console when it asks which phone to add.",
+				style = SignerTypeface.CaptionM,
+				color = MaterialTheme.colors.textSecondary,
+			)
+		}
 		if (cand != null) {
 			Identity("Scanned KMS", cand)
 			if (paired != null && !paired.contentEquals(cand)) {

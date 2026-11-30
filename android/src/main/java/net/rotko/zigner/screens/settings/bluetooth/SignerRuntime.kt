@@ -470,6 +470,18 @@ internal object SignerRuntime {
 		return shown
 	}
 
+	/**
+	 * This phone's pairing code: the four bytes it advertises, so the KMS
+	 * console can tell this phone from every other thing in range.
+	 *
+	 * It has to be VISIBLE. The console lists the pairing codes it can see,
+	 * and on a busy radio that is dozens of them with no other way to tell
+	 * them apart -- so the console's own page says "pick the code your phone
+	 * shows", and the phone has to show it. Without this the operator is
+	 * picking blind out of a list of identical-looking buttons.
+	 */
+	fun pairingCode(context: Context): String = savedCode(context)
+
 	private fun advertise(context: Context, shown: String) {
 		val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
 			?: BluetoothAdapter.getDefaultAdapter()
@@ -487,11 +499,34 @@ internal object SignerRuntime {
 			.setTimeout(0)
 			.build()
 		val data = AdvertiseData.Builder()
-			.setIncludeDeviceName(false)
+			// The device NAME goes in the ADVERTISEMENT as well as the scan
+			// response.
+			//
+			// It is what lets the KMS console say WHICH device is the phone.
+			// Without it the console lists the pairing codes it can hear --
+			// dozens of them -- with nothing to tell them apart, and the
+			// operator is picking blind.
+			//
+			// The service UUID stays in the scan response: it is 18 bytes
+			// and the name is 18, and BLE gives an advertisement 31 bytes
+			// in total. The pairing code is 4, so flags + code + name fits;
+			// flags + code + name + UUID does not.
+			.setIncludeDeviceName(true)
 			.setIncludeTxPowerLevel(false)
 			.addManufacturerData(0xFFFF, bytes)
 			.build()
 		val scanResponse = AdvertiseData.Builder()
+			// The device NAME goes in the scan response, not the
+			// advertisement. Without it a scanner sees a pairing code and
+			// nothing else, and on a radio with dozens of devices in
+			// range there is no way to tell which one is the phone.
+			//
+			// It is a scan response rather than the advertisement itself
+			// because the name is 18 bytes of advertising payload, and
+			// BLE only has 31 to spend. The manufacturer data with the
+			// pairing code stays where it is, in the advertisement, so it
+			// is still there for a scanner that never asks.
+			.setIncludeDeviceName(true)
 			.addServiceUuid(ParcelUuid(KmsGattServer.SERVICE))
 			.build()
 		val callback = object : AdvertiseCallback() {
