@@ -117,6 +117,9 @@ private object KeysetRecoverSubgraph {
 	const val seedPhrase = "recover_keyset_phrase"
 
 	object NetworksSelection {
-		const val route = "recover_keyset_networks_confirmation"
+		internal const val seedPhrase = "seed_name_arg"
+		private const val baseRoute = "recover_keyset_networks_confirmation"
+		const val route = "$baseRoute/{$seedPhrase}"
+		fun destination(seedName: String) = "$baseRoute/${seedName}"
 	}
 }

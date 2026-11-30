@@ -55,7 +55,6 @@ fun KeySetDetailsScreenSubgraph(
 	val coroutineScope = rememberCoroutineScope()
 
 	val keySetViewModel: KeySetDetailsViewModel = viewModel()
-	val context = LocalContext.current
 	LaunchedEffect(Unit) { BackupReminder.init(context) }
 	val backupPending = BackupReminder.pending.collectAsStateWithLifecycle()
 	val seedName = keySetViewModel.shownSeedName.collectAsStateWithLifecycle()
