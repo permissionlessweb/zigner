@@ -322,11 +322,13 @@ private fun CosmosMsgCard(prefix: String, msg: CosmosMsgDisplay) {
 			Text(
 				text = "Blind signing — verify in Advanced tab",
 				style = SignerTypeface.CaptionM,
-				color = Color(0xFFE74C3C),
+				color = MaterialTheme.colors.red500,
 			)
 		}
 	}
 }
+
+@Composable
 internal fun ZcashPcztSimpleContent(req: SignRequest.ZcashPczt) {
 	val inspection = req.inspection
 	if (inspection == null) {

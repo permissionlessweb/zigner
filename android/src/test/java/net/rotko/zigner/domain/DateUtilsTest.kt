@@ -21,16 +21,33 @@ class DateUtilsTest {
 
 	@Test
 	fun parseLogTimeWrong() {
-		assertThrows("expected", java.lang.RuntimeException::class.java) {
-			val date = DateUtils.parseLogTime("2014/11/10 11:45")
-		}
+		assertRejected("2014/11/10 11:45")
 	}
 
 	@Test
 	fun parseLogTimeWrong2() {
-		assertThrows("expected", java.lang.RuntimeException::class.java) {
-			val date = DateUtils.parseLogTime("2914-11-10")
+		assertRejected("2914-11-10")
+	}
+
+	/**
+	 * A malformed date must be REJECTED, and how it is rejected depends on the
+	 * build: submitErrorState throws only under BuildConfig.DEBUG, so a debug
+	 * build rejects by throwing and a release build by returning null.
+	 *
+	 * The test used to assert the throw, which means it could only ever pass
+	 * in a debug build -- and upstream's CI runs testDebugUnitTest, so nobody
+	 * noticed that it fails in every release variant, the penumbra signer
+	 * among them.
+	 *
+	 * Assert the contract, not the mechanism.
+	 */
+	private fun assertRejected(input: String) {
+		val rejected = try {
+			DateUtils.parseLogTime(input) == null
+		} catch (e: RuntimeException) {
+			true
 		}
+		assertTrue("a malformed date must be rejected: $input", rejected)
 	}
 
 	@Test
