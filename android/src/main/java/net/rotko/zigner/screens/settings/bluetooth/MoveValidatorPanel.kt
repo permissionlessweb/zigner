@@ -400,18 +400,21 @@ internal fun RetireProofCard() {
 }
 
 @Composable
-internal fun ScanHeader(onScan: () -> Unit) {
-	Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-		Text("SIGNER", style = SignerTypeface.CaptionM, color = MaterialTheme.colors.textSecondary, modifier = Modifier.weight(1f))
-		Row(
-			Modifier.clip(RoundedCornerShape(999.dp)).background(MaterialTheme.colors.pink500).clickableNoRipple(onScan).padding(horizontal = 14.dp, vertical = 8.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			Icon(Icons.Outlined.QrCodeScanner, contentDescription = "Scan", tint = Color.White, modifier = Modifier.size(18.dp))
-			Spacer(Modifier.width(6.dp))
-			Text("Scan", style = SignerTypeface.LabelM, color = Color.White)
-		}
-	}
+/**
+ * The signer's header.
+ *
+ * There is no scan button here any more.
+ *
+ * It was redundant: the scan is not one action, it is the FIRST STEP of
+ * several different flows -- a new validator, a received key, a KMS to
+ * pair -- and a single global button in the corner made the operator
+ * guess which flow they were starting.
+ *
+ * Each of those flows now has its own button, in the place the flow
+ * belongs, so a button always means one thing.
+ */
+internal fun ScanHeader() {
+	Text("SIGNER", style = SignerTypeface.CaptionM, color = MaterialTheme.colors.textSecondary)
 }
 
 @Composable

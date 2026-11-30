@@ -22,11 +22,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.material.Button
+import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Divider
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
@@ -37,6 +40,7 @@ import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.TextFieldDefaults
@@ -145,7 +149,7 @@ private fun SignerKeySets() {
 				onDeleted = { openId = null; tab = 0 },
 			)
 			else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-				ScanHeader(onScan = { beginScan(null) })
+				ScanHeader()
 				RetireProofCard()
 				PairingCard(onScan = { beginScan(null) })
 				Text("VALIDATORS", style = SignerTypeface.CaptionM, color = MaterialTheme.colors.textSecondary)
@@ -155,6 +159,12 @@ private fun SignerKeySets() {
 						style = SignerTypeface.BodyM,
 						color = MaterialTheme.colors.textSecondary,
 					)
+					// The scan used to live in the corner of the header,
+					// where it meant "scan" and nothing else. Here it
+					// means "make a validator", which is what it does.
+					PrimaryButtonWide(label = "Scan a chain QR", onClicked = { beginScan(null) })
+				} else {
+					PrimaryButtonWide(label = "New validator", onClicked = { beginScan(null) })
 				}
 				keys.forEach { key ->
 					Surface(
@@ -182,6 +192,7 @@ private fun SignerKeySets() {
 					}
 				}
 				ReceiveKeyCard(onScan = { beginScan(null) })
+				SignerDetailsCard()
 				if (SignerRuntime.status.isNotBlank()) {
 					Text(SignerRuntime.status, style = SignerTypeface.BodyM, color = MaterialTheme.colors.textSecondary)
 				}
@@ -205,60 +216,33 @@ private fun ValidatorKeyPage(
 	var renaming by remember(key.id) { mutableStateOf(false) }
 	var draft by remember(key.id) { mutableStateOf(key.name) }
 	Column(Modifier.fillMaxSize()) {
-		ScreenHeaderClose(
-			title = key.name,
-			subtitle = if (key.chainId.isBlank()) "Terp" else "Terp · ${key.chainId}",
+		// THE TITLE IS THE NAME.
+		//
+		// There used to be the name in the header AND the name again in a
+		// row under it, with a pencil to edit the second one. Two names,
+		// one of which you could change and one of which you could not,
+		// and no way to tell which was which.
+		//
+		// Now: the header says the name, tapping the header renames it,
+		// and the name appears exactly once on the page.
+		KeyTitleHeader(
+			key = key,
 			onClose = onBack,
+			onRename = { draft = key.name; renaming = true },
 		)
 		if (renaming) {
-			Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-				OutlinedTextField(
-					value = draft,
-					onValueChange = { draft = it.take(40) },
-					singleLine = true,
-					textStyle = SignerTypeface.BodyL,
-					placeholder = { Text("Display name", style = SignerTypeface.BodyL) },
-					colors = signerFieldColors(),
-					modifier = Modifier.weight(1f),
-				)
-				Text(
-					"Save",
-					style = SignerTypeface.LabelM,
-					color = MaterialTheme.colors.primary,
-					modifier = Modifier.padding(start = 12.dp).clickable {
-						if (draft.isNotBlank()) {
-							SignerRuntime.renameKey(context, key.id, draft)
-							renaming = false
-						}
-					},
-				)
-				Text(
-					"Cancel",
-					style = SignerTypeface.LabelM,
-					color = MaterialTheme.colors.textSecondary,
-					modifier = Modifier.padding(start = 12.dp).clickable { draft = key.name; renaming = false },
-				)
-			}
-		} else {
-			Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-				Text(key.name, style = SignerTypeface.BodyM, color = MaterialTheme.colors.textSecondary)
-				Box(
-					modifier = Modifier
-						.padding(start = 8.dp)
-						.size(28.dp)
-						.clip(RoundedCornerShape(6.dp))
-						.clickable { draft = key.name; renaming = true },
-					contentAlignment = androidx.compose.ui.Alignment.Center,
-				) {
-					Icon(
-						imageVector = Icons.Outlined.Edit,
-						contentDescription = "Rename ${key.name}",
-						tint = MaterialTheme.colors.textTertiary,
-						modifier = Modifier.size(14.dp),
-					)
-				}
-			}
+			RenameModal(
+				initial = draft,
+				onSave = { name ->
+					if (name.isNotBlank()) SignerRuntime.renameKey(context, key.id, name)
+					renaming = false
+				},
+				onDismiss = { draft = key.name; renaming = false },
+			)
 		}
+		// The chain, the slot and the key id go UNDER the title, as one
+		// row of chips, so the page reads: what it is, then where it
+		// lives.
 		KeyChips(key)
 		KeyActions(key, onScan)
 		BatteryCard()
@@ -345,11 +329,18 @@ private fun StatusPill(on: Boolean, text: String) {
 	}
 }
 
-/** Start/Stop and Scan side by side, above the tabs, so neither hides at the bottom. */
+/**
+ * Start/Stop and Scan side by side, above the tabs, so neither hides at
+ * the bottom.
+ *
+ * Start and Stop are the two buttons whose consequence is not obvious
+ * from the label, so they open a modal that says what, why and when.
+ */
 @Composable
 private fun KeyActions(key: ValidatorKey, onScan: () -> Unit) {
 	val context = LocalContext.current
 	val started = SignerRuntime.isKeyStarted(context, key.id)
+	var explaining by remember(key.id) { mutableStateOf(false) }
 	val permit = rememberLauncherForActivityResult(
 		ActivityResultContracts.RequestMultiplePermissions(),
 	) { granted ->
@@ -365,16 +356,7 @@ private fun KeyActions(key: ValidatorKey, onScan: () -> Unit) {
 			modifier = Modifier.weight(1f),
 			activeBackground = if (started) MaterialTheme.colors.fill12 else MaterialTheme.colors.pink500,
 			activeText = if (started) MaterialTheme.colors.primary else androidx.compose.ui.graphics.Color.White,
-			onClicked = {
-				if (started) {
-					SignerRuntime.stopKey(context, key.id)
-				} else {
-					val missing = runtimeBluetoothPermissions().filter {
-						context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
-					}
-					if (missing.isNotEmpty()) permit.launch(missing.toTypedArray()) else SignerRuntime.startKey(context, key.id)
-				}
-			},
+			onClicked = { explaining = true },
 		)
 		PrimaryButton(
 			label = "Scan",
@@ -384,6 +366,32 @@ private fun KeyActions(key: ValidatorKey, onScan: () -> Unit) {
 			onClicked = onScan,
 		)
 	}
+	SignerInfoModal(
+		show = explaining,
+		title = if (started) "Stop this key?" else "Start this key?",
+		what = if (started)
+			"This phone stops advertising, and stops answering the console. The key stays on the phone."
+		else
+			"This phone starts advertising, and starts answering the console. It can then be asked to sign for this chain.",
+		why = if (started)
+			"A stopped key cannot sign. The console will say the phone is down and the validator will miss blocks."
+		else
+			"The consensus key lives on this phone and nowhere else. Starting it lets the console ask this phone to sign -- the private half never leaves it.",
+		whenText = "Immediately. The console sees it on the next scan.",
+		confirmText = if (started) "Stop it" else "Start it",
+		onConfirm = {
+			explaining = false
+			if (started) {
+				SignerRuntime.stopKey(context, key.id)
+			} else {
+				val missing = runtimeBluetoothPermissions().filter {
+					context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+				}
+				if (missing.isNotEmpty()) permit.launch(missing.toTypedArray()) else SignerRuntime.startKey(context, key.id)
+			}
+		},
+		onDismiss = { explaining = false },
+	)
 }
 
 /** One tap to exempt zigner from battery optimization, so Doze and app standby do not cut signing. */
@@ -528,6 +536,7 @@ private fun ValidatorHistoryPage(key: ValidatorKey) {
 private fun ValidatorChainPage(key: ValidatorKey, onScan: () -> Unit, onNew: () -> Unit, onDeleted: () -> Unit) {
 	val context = LocalContext.current
 	var confirming by remember(key.id) { mutableStateOf(false) }
+	var explained by remember(key.id) { mutableStateOf(false) }
 	var typed by remember(key.id) { mutableStateOf("") }
 	val phoneFp = remember {
 		runCatching { KeyExport.fingerprint(X25519.base(ValidatorKeys.noiseSeed(context))) }.getOrDefault("")
@@ -547,10 +556,21 @@ private fun ValidatorChainPage(key: ValidatorKey, onScan: () -> Unit, onNew: () 
 	Spacer(Modifier.height(24.dp))
 	val chain = key.chainId.ifBlank { "no chain" }
 	if (!confirming) {
-		SecondaryButtonWide(label = "Delete this key", textColor = MaterialTheme.colors.red500, onClicked = { typed = ""; confirming = true })
+		SecondaryButtonWide(label = "Delete this key", textColor = MaterialTheme.colors.red500, onClicked = { typed = ""; explained = false; confirming = true })
 	} else {
+		// The what, the why and the when, before the typing.
+		SignerInfoModal(
+			show = !explained,
+			title = "Delete \"${key.name}\"?",
+			what = "This wipes the consensus key and the high-water mark for ${key.name} ($chain) from this phone. Other keys are untouched.",
+			why = "A deleted key cannot sign again on this phone. If the console still has it pinned, the slot has to be unpinned there too, or it will wait for a phone that no longer exists.",
+			whenText = "Immediately, and it cannot be undone. The high-water mark goes with it.",
+			confirmText = "I understand",
+			onConfirm = { explained = true },
+			onDismiss = { confirming = false },
+		)
 		Text(
-			"Delete \"${key.name}\" (Terp · $chain)? This wipes its consensus key and high-water mark from this phone. Other keys are untouched. Type the name to confirm.",
+			"Type the name to confirm.",
 			style = SignerTypeface.BodyM,
 			color = MaterialTheme.colors.red500,
 		)
@@ -745,3 +765,108 @@ private fun signerFieldColors(focus: androidx.compose.ui.graphics.Color = Materi
 		unfocusedBorderColor = MaterialTheme.colors.appliedStroke,
 		placeholderColor = MaterialTheme.colors.textTertiary,
 	)
+
+/**
+ * The header of a validator key page.
+ *
+ * The title IS the key's name, and tapping it renames the key. The
+ * chain sits under it as the subtitle, and the chips under THAT carry
+ * the slot, the key id and whether it is a validator.
+ *
+ * One name, one place, one way to change it.
+ */
+@Composable
+private fun KeyTitleHeader(
+	key: ValidatorKey,
+	onClose: () -> Unit,
+	onRename: () -> Unit,
+) {
+	Row(
+		Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
+		verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+	) {
+		Icon(
+			imageVector = androidx.compose.material.icons.Icons.Filled.Close,
+			contentDescription = "Back",
+			tint = MaterialTheme.colors.primary,
+			modifier = Modifier
+				.padding(horizontal = 8.dp)
+				.clip(androidx.compose.foundation.shape.CircleShape)
+				.clickable(onClick = onClose)
+				.padding(8.dp)
+				.size(24.dp),
+		)
+		Column(
+			Modifier.weight(1f),
+			horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+		) {
+			Text(
+				key.name,
+				color = MaterialTheme.colors.primary,
+				style = SignerTypeface.TitleS,
+				textAlign = TextAlign.Center,
+				modifier = Modifier.clickable(onClick = onRename),
+			)
+			Text(
+				if (key.chainId.isBlank()) "tap the name to rename it" else "Terp · ${key.chainId}",
+				color = MaterialTheme.colors.textTertiary,
+				style = SignerTypeface.CaptionM,
+				textAlign = TextAlign.Center,
+			)
+		}
+		Spacer(Modifier.width(48.dp))
+	}
+}
+
+/**
+ * The rename dialog.
+ *
+ * A dialog, not an inline field: the field used to appear in the page
+ * UNDER the header, which pushed everything down and read as a second
+ * name rather than as a dialog about the first one.
+ */
+@Composable
+private fun RenameModal(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+	var draft by remember { mutableStateOf(initial) }
+	androidx.compose.material.AlertDialog(
+		onDismissRequest = onDismiss,
+		title = { Text("Rename this key", style = SignerTypeface.BodyL, color = MaterialTheme.colors.primary) },
+		text = {
+			Column {
+				Text(
+					"The name is for you. It does not change the key, and the node never sees it.",
+					style = SignerTypeface.BodyM,
+					color = MaterialTheme.colors.primary,
+				)
+				Spacer(Modifier.height(12.dp))
+				OutlinedTextField(
+					value = draft,
+					onValueChange = { draft = it.take(40) },
+					singleLine = true,
+					textStyle = SignerTypeface.BodyL,
+					placeholder = { Text("Display name", style = SignerTypeface.BodyL) },
+					colors = signerFieldColors(),
+					modifier = Modifier.fillMaxWidth(),
+				)
+			}
+		},
+		confirmButton = {
+			Button(
+				colors = ButtonDefaults.buttonColors(
+					backgroundColor = MaterialTheme.colors.background,
+					contentColor = MaterialTheme.colors.onBackground,
+				),
+				onClick = { onSave(draft) },
+			) { Text("Save") }
+		},
+		dismissButton = {
+			Button(
+				colors = ButtonDefaults.buttonColors(
+					backgroundColor = MaterialTheme.colors.background,
+					contentColor = MaterialTheme.colors.onBackground,
+				),
+				onClick = onDismiss,
+			) { Text("Cancel") }
+		},
+	)
+}
