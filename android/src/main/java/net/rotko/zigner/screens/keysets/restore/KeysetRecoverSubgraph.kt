@@ -70,13 +70,19 @@ fun KeysetRecoverSubgraph(
 					viewModel.onAddword(suggestedWord)
 				},
 				onDone = {
-					if (model.value.validSeed) {
-						localNavController.navigate(KeysetRecoverSubgraph.NetworksSelection.route)
+					val phrase = viewModel.commitForProceed()
+					if (phrase != null) {
+						localNavController.navigate(
+							KeysetRecoverSubgraph.NetworksSelection.destination(
+								phrase.joinToString(separator = " ")
+							)
+						)
 					} else {
 						submitErrorState("navigation to finish called, but seed is not valid")
 					}
 				},
 				onScanOpen = { coreNavController.navigate(CoreUnlockedNavSubgraph.Camera.destination(keysetName)) },
+				onSelectWord = { index -> viewModel.onSelectWord(index) },
 				modifier = Modifier
 					.statusBarsPadding()
 					.imePadding(),
