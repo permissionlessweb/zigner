@@ -14,6 +14,7 @@ import io.parity.signer.uniffi.frostDkgPart1
 import io.parity.signer.uniffi.frostDkgPart2
 import io.parity.signer.uniffi.frostDkgPart3
 import io.parity.signer.uniffi.frostStoreWallet
+import net.rotko.zigner.domain.frost.FrostSeeds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -100,11 +101,15 @@ fun FrostDkgScreen(
 							}
 						}
 
+						// The share is sealed under a seed, so storing it asks for
+						// the unlock. Cancelling leaves no share on this device.
+						val seeds = FrostSeeds.unlockAll()
+							?: throw IllegalStateException("Unlock cancelled - this device's FROST share was not stored")
 						val wid = withContext(Dispatchers.Default) {
 							frostStoreWallet(
 								json.getString("key_package"), pkg, json.getString("ephemeral_seed"),
 								label, minSigners, maxSigners, mainnet,
-								ufvk, addr, relayUrl,
+								ufvk, addr, relayUrl, seeds,
 							)
 						}
 						walletId = wid
@@ -141,7 +146,7 @@ fun FrostDkgScreen(
 				modifier = Modifier.weight(1f),
 			)
 			if (state != DkgState.ERROR) {
-				DontQuitIcon(message = "don't leave this screen — quitting cancels DKG")
+				DontQuitIcon(message = "Don't leave this screen — quitting cancels DKG")
 			}
 		}
 		Text(
@@ -178,7 +183,7 @@ fun FrostDkgScreen(
 				}
 				Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
 					if (frames == null) Text(
-						"failed to prepare QR payload",
+						"Failed to prepare QR payload",
 						style = SignerTypeface.BodyL,
 						color = MaterialTheme.colors.red500,
 					) else AnimatedQrKeysInfo<List<List<UByte>>>(
@@ -219,7 +224,7 @@ fun FrostDkgScreen(
 			DkgState.ERROR -> {
 				Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
 					Column(horizontalAlignment = Alignment.CenterHorizontally) {
-						Text("DKG Failed", style = SignerTypeface.TitleS, color = MaterialTheme.colors.red500)
+						Text("DKG failed", style = SignerTypeface.TitleS, color = MaterialTheme.colors.red500)
 						Spacer(modifier = Modifier.height(8.dp))
 						Text(errorMsg, style = SignerTypeface.BodyL, color = MaterialTheme.colors.textSecondary)
 					}

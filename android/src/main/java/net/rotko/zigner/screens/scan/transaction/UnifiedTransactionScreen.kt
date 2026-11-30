@@ -2,9 +2,12 @@ package net.rotko.zigner.screens.scan.transaction
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Tab
@@ -54,7 +57,7 @@ fun UnifiedTransactionScreen(
 			.background(MaterialTheme.colors.backgroundPrimary)
 	) {
 		ScreenHeader(
-			title = "Sign Transaction",
+			title = "Sign transaction",
 			onBack = onDecline,
 		)
 
@@ -120,7 +123,7 @@ fun UnifiedTransactionScreen(
 			verticalArrangement = Arrangement.spacedBy(8.dp),
 		) {
 			PrimaryButtonWide(
-				label = "Approve & Sign",
+				label = "Approve & sign",
 				onClicked = onApprove,
 			)
 			SecondaryButtonWide(
@@ -138,17 +141,17 @@ fun UnifiedTransactionScreen(
 @Composable
 private fun NetworkBadge(name: String) {
 	val color = when {
-		name.contains("Penumbra") -> Color(0xFF8B5CF6)
-		name.contains("Cosmos") || name.contains("Noble") || name.contains("Osmosis") -> Color(0xFF6366F1)
-		name.contains("Zcash") -> Color(0xFFF5A623)
+		name.contains("Penumbra") -> networkAccent("penumbra")
+		name.contains("Cosmos") || name.contains("Noble") || name.contains("Osmosis") -> networkAccent("cosmos")
+		name.contains("Zcash") -> networkAccent("zcash")
 		else -> MaterialTheme.colors.primary
 	}
 	Text(
 		text = name,
-		style = SignerTypeface.LabelM.copy(fontWeight = FontWeight.Bold),
+		style = SignerTypeface.LabelM,
 		color = color,
 		modifier = Modifier
-			.clip(RoundedCornerShape(6.dp))
+			.clip(RectangleShape)
 			.background(color.copy(alpha = 0.15f))
 			.padding(horizontal = 10.dp, vertical = 4.dp),
 	)
@@ -174,7 +177,6 @@ private fun TxTypeBadge(signRequest: SignRequest) {
 				else -> "Transaction"
 			}
 		}
-		is SignRequest.ZcashSimple -> "Orchard Spend"
 		is SignRequest.ZcashPczt -> "PCZT"
 	}
 
@@ -183,7 +185,7 @@ private fun TxTypeBadge(signRequest: SignRequest) {
 		style = SignerTypeface.LabelM,
 		color = MaterialTheme.colors.textSecondary,
 		modifier = Modifier
-			.clip(RoundedCornerShape(6.dp))
+			.clip(RectangleShape)
 			.background(MaterialTheme.colors.fill6)
 			.padding(horizontal = 10.dp, vertical = 4.dp),
 	)
@@ -198,7 +200,6 @@ private fun SimpleTabContent(signRequest: SignRequest) {
 	when (signRequest) {
 		is SignRequest.Penumbra -> PenumbraSimpleContent(signRequest)
 		is SignRequest.Cosmos -> CosmosSimpleContent(signRequest)
-		is SignRequest.ZcashSimple -> ZcashSimpleContent(signRequest)
 		is SignRequest.ZcashPczt -> ZcashPcztSimpleContent(signRequest)
 	}
 }
@@ -207,43 +208,28 @@ private fun SimpleTabContent(signRequest: SignRequest) {
 private fun PenumbraSimpleContent(req: SignRequest.Penumbra) {
 	val r = req.request
 
-	// Chain
-	DetailRow(label = "Chain", value = r.chainId.ifEmpty { "penumbra-1" })
+	// Everything below is decoded from the transaction plan Zigner signs; the
+	// chain is the plan's own, not the QR header's.
+	DetailRow(label = "Chain", value = r.chainId)
 
-	// What this tx does
-	if (r.spendCount > 0u) {
+	r.lines.forEach { line ->
 		HighlightCard(
-			title = "Sending funds",
-			subtitle = "${r.spendCount} spend action(s)",
-			color = Color(0xFF8B5CF6),
-		)
-	}
-	if (r.voteCount > 0u) {
-		HighlightCard(
-			title = "Governance Vote",
-			subtitle = "${r.voteCount} delegator vote(s)",
-			color = Color(0xFF3B82F6),
-		)
-	}
-	if (r.lqtVoteCount > 0u) {
-		HighlightCard(
-			title = "Liquidity Tournament",
-			subtitle = "${r.lqtVoteCount} LQT vote(s)",
-			color = Color(0xFF10B981),
+			title = "${line.kind} ${line.amount}",
+			subtitle = when {
+				line.counterparty.isEmpty() -> ""
+				line.isOwn -> "${line.counterparty}\n(this device's address)"
+				else -> line.counterparty
+			},
+			color = if (line.isOwn) MaterialTheme.colors.accentGreen else MaterialTheme.colors.pink500,
 		)
 	}
 
-	// Signatures required
-	val totalSigs = r.spendCount + r.voteCount + r.lqtVoteCount
-	DetailRow(label = "Signatures required", value = "$totalSigs")
-
-	// Effect hash (abbreviated)
-	if (r.effectHashHex.isNotEmpty()) {
-		DetailRow(
-			label = "Effect hash",
-			value = r.effectHashHex.take(8) + "..." + r.effectHashHex.takeLast(8),
-		)
-	}
+	DetailRow(label = "Fee", value = r.fee)
+	if (r.memo.isNotEmpty()) DetailRow(label = "Memo", value = r.memo)
+	DetailRow(label = "Expires at block", value = if (r.expiryHeight == 0uL) "never" else "${r.expiryHeight}")
+	// The signer looks for the key set and account (0-7) whose viewing key
+	// reproduces this plan's effect hash; the request itself names neither.
+	DetailRow(label = "Signs with", value = "the key set on this device that owns it")
 }
 
 @Composable
@@ -341,51 +327,6 @@ private fun CosmosMsgCard(prefix: String, msg: CosmosMsgDisplay) {
 		}
 	}
 }
-
-@Composable
-private fun ZcashSimpleContent(req: SignRequest.ZcashSimple) {
-	val r = req.request
-
-	// Summary from zafu — this is the most important info
-	// Format: "Send X.XX ZEC to u1abc...\nFee: 0.0001 ZEC\nSpending 1 note(s)\nAccount #0: 1 signature required"
-	if (r.summary.isNotEmpty()) {
-		// Parse summary lines for better display
-		val lines = r.summary.split("\n").filter { it.isNotBlank() }
-		val sendLine = lines.firstOrNull { it.startsWith("Send ") }
-
-		if (sendLine != null) {
-			// Extract amount and recipient from "Send X.XX ZEC to ADDRESS"
-			val parts = sendLine.removePrefix("Send ").split(" to ", limit = 2)
-			val amount = parts.getOrNull(0) ?: ""
-			val recipient = parts.getOrNull(1) ?: ""
-
-			HighlightCard(
-				title = amount,
-				subtitle = if (recipient.isNotEmpty()) "To: $recipient" else "",
-				color = Color(0xFFF5A623),
-			)
-		} else {
-			// Fallback: show full summary
-			HighlightCard(title = r.summary, subtitle = "", color = Color(0xFFF5A623))
-		}
-
-		// Show remaining lines as details
-		lines.filter { !it.startsWith("Send ") }.forEach { line ->
-			when {
-				line.startsWith("Fee:") -> DetailRow(label = "Fee", value = line.removePrefix("Fee: "))
-				line.startsWith("Spending") -> DetailRow(label = "Notes", value = line)
-				line.startsWith("Account") -> DetailRow(label = "Account", value = line)
-				else -> DetailRow(label = "", value = line)
-			}
-		}
-	} else {
-		// No summary — show raw fields
-		DetailRow(label = "Actions", value = "${r.actionCount} orchard action(s)")
-		DetailRow(label = "Account", value = "#${r.accountIndex}")
-	}
-}
-
-@Composable
 internal fun ZcashPcztSimpleContent(req: SignRequest.ZcashPczt) {
 	val inspection = req.inspection
 	if (inspection == null) {
@@ -414,9 +355,9 @@ internal fun ZcashPcztSimpleContent(req: SignRequest.ZcashPczt) {
 					else -> "Unknown spend — verify carefully"
 				},
 				color = when {
-					spend.known -> Color(0xFFF5A623) // gold
-					isDummy -> Color(0xFF6B7280) // neutral grey
-					else -> Color(0xFFE74C3C) // red
+					spend.known -> MaterialTheme.colors.pink500
+					isDummy -> MaterialTheme.colors.textTertiary
+					else -> MaterialTheme.colors.red500
 				},
 			)
 		}
@@ -429,7 +370,7 @@ internal fun ZcashPcztSimpleContent(req: SignRequest.ZcashPczt) {
 			Column(
 				modifier = Modifier
 					.fillMaxWidth()
-					.clip(RoundedCornerShape(12.dp))
+					.clip(RectangleShape)
 					.background(MaterialTheme.colors.fill6)
 					.padding(16.dp),
 				verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -459,7 +400,7 @@ internal fun ZcashPcztSimpleContent(req: SignRequest.ZcashPczt) {
 @Composable
 private fun AdvancedTabContent(signRequest: SignRequest) {
 	Text(
-		text = "Raw Payload",
+		text = "Raw payload",
 		style = SignerTypeface.LabelM,
 		color = MaterialTheme.colors.textTertiary,
 		modifier = Modifier.padding(bottom = 4.dp),
@@ -468,7 +409,7 @@ private fun AdvancedTabContent(signRequest: SignRequest) {
 	val payload = signRequest.rawPayload
 	if (payload.isEmpty()) {
 		Text(
-			text = "(no raw payload available)",
+			text = "(No raw payload available)",
 			style = SignerTypeface.CaptionM,
 			color = MaterialTheme.colors.textTertiary,
 		)
@@ -497,24 +438,15 @@ private fun AdvancedTabContent(signRequest: SignRequest) {
 			}
 			is SignRequest.Penumbra -> {
 				buildString {
-					appendLine("chain_id: ${signRequest.request.chainId}")
-					appendLine("effect_hash: ${signRequest.request.effectHashHex}")
-					appendLine("spend_count: ${signRequest.request.spendCount}")
-					appendLine("vote_count: ${signRequest.request.voteCount}")
-					appendLine("lqt_vote_count: ${signRequest.request.lqtVoteCount}")
-					appendLine()
-					appendLine("--- raw hex ---")
-					append(payload)
-				}
-			}
-			is SignRequest.ZcashSimple -> {
-				buildString {
-					appendLine("account: ${signRequest.request.accountIndex}")
-					appendLine("sighash: ${signRequest.request.sighashHex}")
-					appendLine("actions: ${signRequest.request.actionCount}")
-					appendLine("mainnet: ${signRequest.request.mainnet}")
-					if (signRequest.request.summary.isNotEmpty()) {
-						appendLine("summary: ${signRequest.request.summary}")
+					val r = signRequest.request
+					appendLine("chain_id: ${r.chainId}")
+					appendLine("expiry_height: ${r.expiryHeight}")
+					appendLine("fee: ${r.fee}")
+					if (r.memo.isNotEmpty()) appendLine("memo: ${r.memo}")
+					appendLine("effect_hash: ${r.effectHashHex}")
+					r.lines.forEachIndexed { i, l ->
+						appendLine("  [$i] ${l.kind} ${l.amount}")
+						if (l.counterparty.isNotEmpty()) appendLine("      ${l.counterparty}${if (l.isOwn) " (own)" else ""}")
 					}
 					appendLine()
 					appendLine("--- raw hex ---")
@@ -540,7 +472,7 @@ private fun AdvancedTabContent(signRequest: SignRequest) {
 			color = MaterialTheme.colors.textSecondary,
 			modifier = Modifier
 				.fillMaxWidth()
-				.clip(RoundedCornerShape(8.dp))
+				.clip(RectangleShape)
 				.background(MaterialTheme.colors.fill6)
 				.padding(12.dp),
 		)
@@ -557,7 +489,7 @@ internal fun HighlightCard(title: String, subtitle: String, color: Color) {
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(12.dp))
+			.clip(RectangleShape)
 			.background(color.copy(alpha = 0.1f))
 			.padding(16.dp),
 		verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -610,10 +542,10 @@ internal fun WarningCard(message: String) {
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clip(RoundedCornerShape(8.dp))
-			.background(Color(0x33E74C3C))
+			.clip(RectangleShape)
+			.background(MaterialTheme.colors.red500fill12)
 			.padding(12.dp),
 	) {
-		Text(text = message, style = SignerTypeface.CaptionM, color = Color(0xFFE74C3C))
+		Text(text = message, style = SignerTypeface.CaptionM, color = MaterialTheme.colors.red500)
 	}
 }

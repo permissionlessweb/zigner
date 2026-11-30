@@ -1,6 +1,7 @@
 package net.rotko.zigner.screens.keydetails
 
 import android.content.res.Configuration
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.CircularProgressIndicator
@@ -61,6 +62,7 @@ import net.rotko.zigner.domain.KeyDetailsModel
 import net.rotko.zigner.domain.intoImageBitmap
 import net.rotko.zigner.ui.helpers.PreviewData
 import net.rotko.zigner.ui.theme.SignerNewTheme
+import net.rotko.zigner.ui.theme.onGold
 import net.rotko.zigner.ui.theme.SignerTypeface
 import net.rotko.zigner.ui.theme.appliedStroke
 import net.rotko.zigner.ui.theme.fill12
@@ -70,6 +72,7 @@ import net.rotko.zigner.ui.theme.red500
 import net.rotko.zigner.ui.theme.red500fill12
 import net.rotko.zigner.ui.theme.textTertiary
 import io.parity.signer.uniffi.Action
+import io.parity.signer.uniffi.PenumbraReceive
 import io.parity.signer.uniffi.ZcashVerifiedNoteDisplay
 import io.parity.signer.uniffi.encodeToQr
 import kotlinx.coroutines.launch
@@ -104,13 +107,17 @@ fun KeyDetailsPublicKeyScreen(
 	onMenu: Callback,
 	fvkResult: FvkExportResult? = null,
 	fvkLoading: Boolean = false,
-	onRequestFvk: Callback = {},
+	/** the ZIP 32 account whose viewing key to show (zcash pockets); 0 elsewhere */
+	onRequestFvk: (UInt) -> Unit = {},
 	zcashDiversifiedAddress: String? = null,
 	zcashDiversifiedLoading: Boolean = false,
 	onRequestZcashDiversifiedAddress: (UInt) -> Unit = {},
 	zcashTransparentAddress: String? = null,
 	zcashTransparentLoading: Boolean = false,
 	onRequestZcashTransparentAddress: Callback = {},
+	penumbraFreshReceive: PenumbraReceive? = null,
+	penumbraFreshLoading: Boolean = false,
+	onRequestPenumbraFreshReceive: Callback = {},
 	zcashVerifiedBalance: ULong? = null,
 	zcashVerifiedNotes: List<ZcashVerifiedNoteDisplay> = emptyList(),
 	zcashSyncedAt: ULong? = null,
@@ -124,12 +131,14 @@ fun KeyDetailsPublicKeyScreen(
 	var showFvkCompatInfo by remember { mutableStateOf(false) }
 	// Zcash diversified address state
 	var diversifierIndex by remember { mutableIntStateOf(0) }
+	// Zcash account (a zafu pocket) whose viewing key the QR carries
+	var zcashAccount by remember { mutableIntStateOf(0) }
 	var showTransparent by remember { mutableStateOf(false) }
 
 	// Auto-request FVK for Penumbra/Zcash on first load
 	LaunchedEffect(isFvkNetwork) {
 		if (isFvkNetwork && fvkResult == null && !fvkLoading) {
-			onRequestFvk()
+			onRequestFvk(0u)
 		}
 	}
 
@@ -154,7 +163,7 @@ fun KeyDetailsPublicKeyScreen(
 				}
 
 				val plateShape =
-					RoundedCornerShape(dimensionResource(id = R.dimen.qrShapeCornerRadius))
+					RectangleShape
 				Column(
 					modifier = Modifier
 						.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp)
@@ -199,8 +208,20 @@ fun KeyDetailsPublicKeyScreen(
 							// Penumbra Receive: only the address derived with the exported key
 							// (zigner#35); the stored one may predate the fix
 							isPenumbra && !showFvk -> {
-								val receivePng = fvkResult?.receiveQrPng
-								if (receivePng == null) {
+								val receivePng = if (penumbraFreshReceive != null) {
+									remember(penumbraFreshReceive) {
+										runBlocking {
+											encodeToQr(
+												penumbraFreshReceive.qrText.toByteArray(Charsets.UTF_8)
+													.map { it.toUByte() },
+												false
+											).toList()
+										}
+									}
+								} else {
+									fvkResult?.receiveQrPng
+								}
+								if (receivePng == null || penumbraFreshLoading) {
 									CircularProgressIndicator(
 										color = MaterialTheme.colors.pink500,
 										modifier = Modifier.size(48.dp)
@@ -310,7 +331,7 @@ fun KeyDetailsPublicKeyScreen(
 								modifier = Modifier.weight(1f)
 							)
 						} else if (isPenumbra && !showFvk) {
-							val receiveAddress = fvkResult?.receiveAddress.orEmpty()
+							val receiveAddress = penumbraFreshReceive?.address ?: fvkResult?.receiveAddress.orEmpty()
 							Text(
 								text = if (receiveAddress.isEmpty()) "" else receiveAddress.take(14) + "..." + receiveAddress.takeLast(8),
 								style = SignerTypeface.CaptionM,
@@ -363,9 +384,9 @@ fun KeyDetailsPublicKeyScreen(
 						Text(
 							text = if (isCosmosNet) "Export" else "FVK",
 							style = SignerTypeface.LabelM,
-							color = if (showFvk) Color.White else MaterialTheme.colors.primary,
+							color = if (showFvk) MaterialTheme.colors.onGold else MaterialTheme.colors.primary,
 							modifier = Modifier
-								.clip(RoundedCornerShape(8.dp, 0.dp, 0.dp, 8.dp))
+								.clip(RectangleShape)
 								.background(if (showFvk) selectedBg else unselectedBg)
 								.clickable { showFvk = true }
 								.padding(horizontal = 24.dp, vertical = 10.dp)
@@ -374,9 +395,9 @@ fun KeyDetailsPublicKeyScreen(
 						Text(
 							text = "Receive",
 							style = SignerTypeface.LabelM,
-							color = if (!showFvk) Color.White else MaterialTheme.colors.primary,
+							color = if (!showFvk) MaterialTheme.colors.onGold else MaterialTheme.colors.primary,
 							modifier = Modifier
-								.clip(RoundedCornerShape(0.dp, 8.dp, 8.dp, 0.dp))
+								.clip(RectangleShape)
 								.background(if (!showFvk) selectedBg else unselectedBg)
 								.clickable { showFvk = false }
 								.padding(horizontal = 24.dp, vertical = 10.dp)
@@ -445,6 +466,70 @@ fun KeyDetailsPublicKeyScreen(
 					}
 				}
 
+				// Penumbra Receive mode: opt-in fresh address, same as Zafu's
+				if (isPenumbra && !showFvk) {
+					Box(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(horizontal = 24.dp, vertical = 4.dp),
+						contentAlignment = Alignment.Center
+					) {
+						Text(
+							text = "New address",
+							style = SignerTypeface.LabelM,
+							color = MaterialTheme.colors.onGold,
+							modifier = Modifier
+								.clip(RectangleShape)
+								.background(MaterialTheme.colors.pink500)
+								.clickable { onRequestPenumbraFreshReceive() }
+								.padding(horizontal = 24.dp, vertical = 10.dp)
+						)
+					}
+				}
+
+				// Zcash viewing key: which account (a zafu pocket) the QR carries
+				if (isZcash && showFvk) {
+					Row(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(horizontal = 24.dp, vertical = 4.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Text(
+							text = "Account $zcashAccount",
+							style = SignerTypeface.BodyL,
+							color = MaterialTheme.colors.primary,
+							modifier = Modifier.weight(1f)
+						)
+						if (zcashAccount > 0) {
+							Text(
+								text = "Previous",
+								style = SignerTypeface.LabelM,
+								color = MaterialTheme.colors.primary,
+								modifier = Modifier
+									.clickable(enabled = !fvkLoading) {
+										zcashAccount--
+										onRequestFvk(zcashAccount.toUInt())
+									}
+									.padding(horizontal = 12.dp, vertical = 10.dp)
+							)
+						}
+						Text(
+							text = "Next account",
+							style = SignerTypeface.LabelM,
+							color = Color.White,
+							modifier = Modifier
+								.clip(RectangleShape)
+								.background(MaterialTheme.colors.pink500)
+								.clickable(enabled = !fvkLoading) {
+									zcashAccount++
+									onRequestFvk(zcashAccount.toUInt())
+								}
+								.padding(horizontal = 16.dp, vertical = 10.dp)
+						)
+					}
+				}
+
 				// Zcash Receive mode: New Address button + Transparent toggle
 				if (isZcash && !showFvk) {
 					// New Address button
@@ -456,11 +541,11 @@ fun KeyDetailsPublicKeyScreen(
 							contentAlignment = Alignment.Center
 						) {
 							Text(
-								text = "New Address",
+								text = "New address",
 								style = SignerTypeface.LabelM,
 								color = Color.White,
 								modifier = Modifier
-									.clip(RoundedCornerShape(8.dp))
+									.clip(RectangleShape)
 									.background(MaterialTheme.colors.pink500)
 									.clickable {
 										diversifierIndex++
@@ -505,7 +590,7 @@ fun KeyDetailsPublicKeyScreen(
 								.padding(horizontal = 24.dp)
 								.background(
 									MaterialTheme.colors.red500fill12,
-									RoundedCornerShape(8.dp)
+									RectangleShape
 								)
 								.padding(12.dp),
 							verticalAlignment = Alignment.CenterVertically,
@@ -552,7 +637,7 @@ private fun ZcashVerifiedBalanceSection(
 	anchorHeight: UInt? = null,
 	anchorTime: UInt? = null,
 ) {
-	val plateShape = RoundedCornerShape(dimensionResource(id = R.dimen.qrShapeCornerRadius))
+	val plateShape = RectangleShape
 	Column(
 		modifier = Modifier
 			.padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 8.dp)
@@ -567,7 +652,7 @@ private fun ZcashVerifiedBalanceSection(
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Text(
-				text = "Verified Balance",
+				text = "Verified balance",
 				style = SignerTypeface.LabelM,
 				color = MaterialTheme.colors.textTertiary
 			)
@@ -624,7 +709,7 @@ private fun ZcashVerifiedBalanceSection(
 						color = MaterialTheme.colors.primary
 					)
 					Text(
-						text = "height ${NumberFormat.getNumberInstance(Locale.US).format(note.blockHeight.toLong())}",
+						text = "Height ${NumberFormat.getNumberInstance(Locale.US).format(note.blockHeight.toLong())}",
 						style = SignerTypeface.CaptionM,
 						color = MaterialTheme.colors.textTertiary
 					)
@@ -643,7 +728,7 @@ private fun ZcashVerifiedBalanceSection(
 
 @Composable
 private fun BottomKeyPlate(
-	plateShape: RoundedCornerShape,
+	plateShape: Shape,
 	model: KeyDetailsModel,
 	isFvkNetwork: Boolean = false
 ) {
@@ -723,7 +808,7 @@ private fun BottomKeyPlate(
 @Composable
 private fun ExposedKeyAlarm() {
 	val innerShape =
-		RoundedCornerShape(dimensionResource(id = R.dimen.innerFramesCornerRadius))
+		RectangleShape
 	Row(
 		modifier = Modifier
 			.padding(vertical = 8.dp, horizontal = 24.dp)

@@ -40,18 +40,15 @@ import io.parity.signer.uniffi.SeedKeysPreview
 import io.parity.signer.uniffi.TransactionType
 import io.parity.signer.uniffi.PenumbraSignRequest
 import io.parity.signer.uniffi.parsePenumbraSignRequest
-import io.parity.signer.uniffi.signPenumbraTransaction as uniffiSignPenumbraTransaction
-import io.parity.signer.uniffi.CosmosSignRequest
 import io.parity.signer.uniffi.cosmosPublicKeyForSigners
 import io.parity.signer.uniffi.encodeCworchSignature
+import io.parity.signer.uniffi.signPenumbraTransaction as uniffiSignPenumbraTransaction
+import io.parity.signer.uniffi.CosmosSignRequest
 import io.parity.signer.uniffi.parseCosmosSignRequest
 import io.parity.signer.uniffi.signCosmosTransaction as uniffiSignCosmosTransaction
 import io.parity.signer.uniffi.ZcashNoteSyncResult
-import io.parity.signer.uniffi.ZcashSimpleSignRequest
 import io.parity.signer.uniffi.ModulePackageInfo
 import io.parity.signer.uniffi.decodeAndVerifyZcashNotes
-import io.parity.signer.uniffi.parseZcashSignRequest
-import io.parity.signer.uniffi.signZcashSimple
 import io.parity.signer.uniffi.decodeUrZcashPczt
 import io.parity.signer.uniffi.inspectZcashPczt
 import io.parity.signer.uniffi.signZcashPcztUr
@@ -439,7 +436,7 @@ class ScanViewModel : ViewModel() {
 		comment: String,
 		seedNames: List<String>,
 	): ActionResult? {
-		return when (val phrases = seedRepository.getSeedPhrases(seedNames)) {
+		return when (val phrases = seedRepository.getSeedPhrasesForceAuth(seedNames)) {
 			is RepoResult.Failure -> {
 				Timber.w(TAG, "signature transactions failure ${phrases.error}")
 				null
@@ -523,8 +520,8 @@ class ScanViewModel : ViewModel() {
 			} catch (e: Exception) {
 				Timber.e(e, "Failed to verify zcash notes")
 				transactionError.value = LocalErrorSheetModel(
-					title = "Note Sync Failed",
-					subtitle = e.message ?: "Failed to verify zcash notes"
+					title = "Note sync failed",
+					subtitle = e.message ?: "Failed to verify Zcash notes"
 				)
 				zcashNoteSyncFrames.value = null
 			}
@@ -564,28 +561,20 @@ class ScanViewModel : ViewModel() {
 					is RepoResult.Failure -> {
 						Timber.e(TAG, "Failed to get seeds for Penumbra signing: ${seeds.error}")
 						transactionError.value = LocalErrorSheetModel(
-							title = "Signing Error",
+							title = "Signing error",
 							subtitle = "Could not access seed phrases"
 						)
 					}
 					is RepoResult.Success -> {
-						val seedPhrase = seeds.result.values.firstOrNull()
-						if (seedPhrase == null) {
-							transactionError.value = LocalErrorSheetModel(
-								title = "No Seed Found",
-								subtitle = "No seed phrase available for signing"
-							)
-							return@launch
-						}
-
-						val signatureBytes = uniffiSignPenumbraTransaction(seedPhrase, request)
+						val signatureBytes = signPenumbraMatchingSeed(seeds.result, request)
+							?: return@launch
 						penumbraSignatureQr.value = signatureBytes.map { it.toByte() }.toByteArray()
 					}
 				}
 			} catch (e: Exception) {
 				Timber.e(e, "Failed to sign Penumbra transaction")
 				transactionError.value = LocalErrorSheetModel(
-					title = "Signing Failed",
+					title = "Signing failed",
 					subtitle = e.message ?: "Unknown error during signing"
 				)
 			}
@@ -628,7 +617,7 @@ class ScanViewModel : ViewModel() {
 					is RepoResult.Failure -> {
 						Timber.e(TAG, "Failed to get seeds for Cosmos signing: ${seeds.error}")
 						transactionError.value = LocalErrorSheetModel(
-							title = "Signing Error",
+							title = "Signing error",
 							subtitle = "Could not access seed phrases"
 						)
 					}
@@ -641,7 +630,7 @@ class ScanViewModel : ViewModel() {
 			} catch (e: Exception) {
 				Timber.e(e, "Failed to sign Cosmos transaction")
 				transactionError.value = LocalErrorSheetModel(
-					title = "Signing Failed",
+					title = "Signing failed",
 					subtitle = e.message ?: "Unknown error during signing"
 				)
 			}
@@ -661,7 +650,7 @@ class ScanViewModel : ViewModel() {
 	// ========================================================================
 
 	/**
-	 * Parse any hex-based sign request (Penumbra, Cosmos, or Zcash simple)
+	 * Parse any hex-based sign request (Penumbra or Cosmos)
 	 * and set the unified signRequest state.
 	 */
 	fun performUnifiedSignRequest(qrHex: String, context: Context) {
@@ -673,9 +662,6 @@ class ScanViewModel : ViewModel() {
 				}
 				prefix == "530510" -> {
 					SignRequest.Cosmos(parseCosmosSignRequest(qrHex))
-				}
-				prefix == "530402" -> {
-					SignRequest.ZcashSimple(parseZcashSignRequest(qrHex))
 				}
 				else -> {
 					throw IllegalArgumentException("Unknown QR prefix: $prefix")
@@ -711,7 +697,7 @@ class ScanViewModel : ViewModel() {
 			} catch (e: Exception) {
 				Timber.e(e, "Failed to inspect PCZT")
 				transactionError.value = LocalErrorSheetModel(
-					title = "PCZT Error",
+					title = "PCZT error",
 					subtitle = e.message ?: "Failed to decode or inspect PCZT"
 				)
 			}
@@ -728,8 +714,18 @@ class ScanViewModel : ViewModel() {
 			try {
 				when (req) {
 					is SignRequest.Penumbra -> {
-						val seedPhrase = getSeedPhrase() ?: return@launch
-						val sigBytes = uniffiSignPenumbraTransaction(seedPhrase, req.request)
+						val seeds = when (val loaded = seedRepository.getAllSeeds()) {
+							is RepoResult.Failure -> {
+								transactionError.value = LocalErrorSheetModel(
+									title = "Signing Error",
+									subtitle = "Could not access seed phrases"
+								)
+								return@launch
+							}
+							is RepoResult.Success -> loaded.result
+						}
+						val sigBytes = signPenumbraMatchingSeed(seeds, req.request)
+							?: return@launch
 						val hex = sigBytes.joinToString("") { "%02x".format(it.toByte()) }
 						signatureResult.value = SignatureResult.HexQr(hex, req.networkName)
 					}
@@ -761,11 +757,6 @@ class ScanViewModel : ViewModel() {
 							SignatureResult.HexQr(hex, req.networkName, publicKey)
 						}
 					}
-					is SignRequest.ZcashSimple -> {
-						val seedPhrase = getSeedPhrase() ?: return@launch
-						val hex = signZcashSimple(seedPhrase, req.request)
-						signatureResult.value = SignatureResult.HexQr(hex, req.networkName)
-					}
 					is SignRequest.ZcashPczt -> {
 						val seedPhrase = getSeedPhrase() ?: return@launch
 						val signedUrParts = withContext(Dispatchers.Default) {
@@ -777,7 +768,7 @@ class ScanViewModel : ViewModel() {
 			} catch (e: Exception) {
 				Timber.e(e, "Failed to sign transaction")
 				transactionError.value = LocalErrorSheetModel(
-					title = "Signing Failed",
+					title = "Signing failed",
 					subtitle = e.message ?: "Unknown error during signing"
 				)
 			}
@@ -793,13 +784,50 @@ class ScanViewModel : ViewModel() {
 	}
 
 	/**
-	 * Seed whose derived Terp address is the transaction signer.
+	 * Sign with the first seed, in name order, that owns this request.
 	 *
-	 * The open key set is tried first. Signing used to take the first imported
-	 * phrase, so a later key set such as terp1fx was previewed and then refused
-	 * as a different address.
+	 * Rust tries accounts 0..8 on the phrase it is given. A phrase that owns
+	 * none of them returns "No key on this device owns this request." and the
+	 * next seed is tried. Any other error stops the search.
 	 */
-	private suspend fun cosmosPhraseForRequest(
+	private fun signPenumbraMatchingSeed(
+		seeds: Map<String, String>,
+		request: PenumbraSignRequest,
+	): List<UByte>? {
+		if (seeds.isEmpty()) {
+			transactionError.value = LocalErrorSheetModel(
+				title = "No Seed Found",
+				subtitle = "No seed phrase available for signing"
+			)
+			return null
+		}
+		var missed = false
+		for (name in seeds.keys.sorted()) {
+			val phrase = seeds[name]
+			if (phrase.isNullOrEmpty()) continue
+			try {
+				return uniffiSignPenumbraTransaction(phrase, request)
+			} catch (e: Exception) {
+				val message = e.message.orEmpty()
+				if (message.contains("No key on this device owns this request")) {
+					missed = true
+					continue
+				}
+				throw e
+			}
+		}
+		transactionError.value = LocalErrorSheetModel(
+			title = "Signing Failed",
+			subtitle = if (missed) {
+				"No key on this device owns this request."
+			} else {
+				"No seed phrase available for signing"
+			}
+		)
+		return null
+	}
+
+private suspend fun cosmosPhraseForRequest(
 		seeds: Map<String, String>,
 		request: CosmosSignRequest,
 	): String? {
@@ -843,14 +871,13 @@ class ScanViewModel : ViewModel() {
 		return null
 	}
 
-	private suspend fun signCosmosMatchingKeySet(
+private suspend fun signCosmosMatchingKeySet(
 		seeds: Map<String, String>,
 		request: CosmosSignRequest,
 	): List<UByte>? {
 		val phrase = cosmosPhraseForRequest(seeds, request) ?: return null
 		return uniffiSignCosmosTransaction(phrase, request)
 	}
-
 	/**
 	 * Get the first available seed phrase, or show error and return null.
 	 */
@@ -859,7 +886,7 @@ class ScanViewModel : ViewModel() {
 			is RepoResult.Failure -> {
 				Timber.e(TAG, "Failed to get seeds: ${seeds.error}")
 				transactionError.value = LocalErrorSheetModel(
-					title = "Signing Error",
+					title = "Signing error",
 					subtitle = "Could not access seed phrases"
 				)
 				null
@@ -868,7 +895,7 @@ class ScanViewModel : ViewModel() {
 				val phrase = seeds.result.values.firstOrNull()
 				if (phrase == null) {
 					transactionError.value = LocalErrorSheetModel(
-						title = "No Seed Found",
+						title = "No seed found",
 						subtitle = "No seed phrase available for signing"
 					)
 				}

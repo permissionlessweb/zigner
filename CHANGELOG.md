@@ -2,6 +2,157 @@
 
 All notable changes to zigner are documented in this file.
 
+## Unreleased
+
+### Fixes
+
+- Dropped `android.permission.FLASHLIGHT` from the manifest. Android has no
+  such permission on any version zigner supports, so F-Droid listed it as an
+  unknown permission. The scanner torch runs on the camera permission and is
+  unchanged.
+
+## 0.15.0 - 2026-11-18
+
+Minor. Zigner takes the zafu look and its own name. No change to what it
+signs or how keys are kept.
+
+### Look
+
+- **The zafu theme.** The same dark and light palettes and typefaces as
+  zafu, square corners, gold buttons with dark ink.
+- **Scroll art** on unlock, welcome, new and restore.
+- **New launcher icon:** the zafu enso replaces the gold Z.
+- **The app is called Zigner**, not "Zafu Zigner", on the launcher, the
+  unlock screen and the network warnings.
+- Sentence case everywhere, a simpler home, and the everyday wallet in the
+  menu.
+
+### Fixes
+
+- Unlock and welcome buttons stay above the navigation bar.
+- Showing a viewing key rides on the app unlock, with no prompt per view.
+- The Penumbra review screen uses the theme colours.
+
+### Scope
+
+- Docs and store text name Zcash and Penumbra only. Polkadot, Kusama,
+  Substrate and Cosmos are no longer advertised.
+
+## 0.14.0 - 2026-10-31
+
+Minor. Security release from a full review of the signer. **Penumbra users:
+liquidity positions, Dutch auctions and votes are refused until each has a
+review screen.** iOS FROST signing is turned off.
+
+### Penumbra
+
+- **Any key set and account can sign** (#50, thanks hard-nett). A sign
+  request names neither, and Zigner used account 0 of the first key set, so
+  any other key failed. It now tries accounts 0-7 on each key set until one
+  reproduces the plan's effect hash, which remains the check that the plan
+  is the one being signed. The review screen no longer claims a fixed key.
+- **Optional fresh receive address** (#51, thanks hard-nett). "New address"
+  on the Penumbra receive screen derives a new unlinkable address of the
+  same account each tap; the default address and QR are unchanged.
+
+### Security
+
+- **FROST key shares are encrypted at rest.** A share has no seed phrase
+  behind it and used to sit in the database as plaintext JSON, readable from
+  a forensic image without any unlock. It is now sealed with
+  XChaCha20-Poly1305 under a key derived from one of the device's seeds,
+  with the wallet id bound in, so the seed you already back up is the only
+  thing that opens it.
+  - Storing, signing with, exporting or importing a share asks for the
+    unlock at that moment; the wallet list and details stay readable
+    without it.
+  - Existing wallets are sealed the first time they are used with a seed
+    unlocked, and only after the sealed copy reads back correctly.
+  - **Creating a FROST wallet now needs a key set on the device**, since
+    the share is sealed under that seed.
+  - iOS FROST wallet creation is turned off with signing until iOS has the
+    unlock flow.
+- **Zigner no longer signs a hash handed to it by the wallet.** The legacy
+  Zcash request (`530402`) carried a bare sighash plus a free-text summary,
+  and the review screen showed the amount and recipient parsed from that
+  summary - text the wallet wrote, not what was signed. The request is now
+  refused as an unknown type. Zcash is signed only from a PCZT, whose
+  sighash Zigner computes itself. Zafu has not sent this request since
+  29.4.0. The unused code that signed supplied sighashes (`sign_pczt`,
+  `ZcashAuthorizationData`) and an unused FROST attestation verifier are
+  deleted with it.
+- **A hostile QR code can no longer crash or exhaust the phone through the
+  camera.**
+  - Every multi-frame transport now has a frame cap. Before, only one of
+    them did, and declared totals were trusted, so a crafted stream could
+    grow memory without bound or wrap a frame count negative.
+  - Animated UR frames are checked against the app's limits before the
+    fountain decoder sees them. One frame declaring hundreds of millions of
+    fragments made that decoder ask for gigabytes, on any device, since
+    module updates are always readable. A lone `1-1` frame now has its
+    checksum checked too.
+  - The note-import CBOR decoder no longer recurses into an unknown key, so
+    deep nesting cannot overflow the native stack. It also refuses trailing
+    bytes, strings that run past the end, and heights over 32 bits.
+  - FROST `P…` frames are parsed with bounds: a malformed index used to
+    crash the app, and a stream with gaps was assembled anyway. JSON
+    nested deeper than any real message is refused before parsing.
+  - The binary transport keeps its own frame total, so another transport's
+    frame can no longer make a single-frame request wait for more frames.
+  - The fountain and note-import decoders are retried at growing intervals
+    instead of every few frames, which kept a long hostile stream quadratic
+    on the main thread.
+- **Smaller leaks closed.**
+  - Rust logs go to logcat only in debug builds; release builds have no
+    Rust logger at all.
+  - A debug build no longer logs a FROST wallet's key package when its
+    detail screen fails to parse it.
+  - A FROST wallet whose 64-bit id collides with an existing one is
+    refused instead of overwriting that wallet's key share.
+  - Every signing path asks for an unlock at the moment of signing.
+- **Penumbra signing shows what it signs.** The approve screen showed only
+  the chain, a spend count and part of a hash - never a recipient, amount
+  or fee - so a hostile wallet could pay any address. It now decodes the
+  transaction plan with the Penumbra SDK, from the same bytes Zigner
+  checks against the effect hash, and shows each action's amount and full
+  address, the fee, expiry and memo, and the key that signs. The chain is
+  the plan's own, not the QR header's (the header defaulted to
+  `penumbra-1` when missing).
+  - Sends, swaps, swap claims, delegation, undelegation and claims, and IBC
+    withdrawals are shown and signed. Liquidity positions, Dutch auctions,
+    votes and governance actions are refused until each has a screen.
+  - An output is marked as this device's own only when it pays a receive
+    address stored on the device.
+  - The QR's spend randomizers must match the plan's, and the review runs
+    again at signing time, so nothing it cannot show is ever signed.
+  - The old card display, its hand-written protobuf decoder, and the
+    unauthenticated schema-update QR that rewrote it are deleted.
+- **FROST review can no longer hide a payment or call it change.** The
+  on-device check listed only the outputs it could decrypt with the group's
+  keys and silently dropped the rest, and it labelled an output "change"
+  by which key decrypted it - a coordinator could encrypt a payment to
+  itself that way. It now lists every output from the transaction's own
+  fields, each proven against its note commitment, refuses any output it
+  cannot prove and any transparent or Sapling part, calls an output change
+  only when its address belongs to the group, and shows the fee.
+- **iOS FROST signing is turned off.** Round 2 signed every action of a
+  transaction with one nonce, which lets anyone who sees the signature
+  shares recover this device's key share. The function that did it is
+  deleted; Android takes one nonce per action and is unaffected.
+- **The camera parses a network's codes only when the device holds a key
+  for it.** A Zcash-only device refuses Penumbra codes, and a Penumbra-only
+  device refuses Zcash codes, before their content parsers run. Zcash also opens
+  with a FROST wallet, FROST signing needs a FROST wallet, and identity
+  challenges need a key. Recovery, FROST wallet creation and module updates
+  stay open on an empty device, because that is how it stops being empty.
+  Polkadot and Cosmos codes are always refused. A refused code says what
+  the device is missing; a failed key lookup says that instead.
+- Not yet covered: the multi-frame QR transport decoder still runs on
+  byte-mode codes before they are classified.
+- The set comes from the Rust core and is derived from the database each
+  time the camera opens. The stored scan setting, which nothing could
+  change, is gone.
+
 ## 0.13.0 - 2026-10-29
 
 Minor. **Penumbra users: read the first entry.**
@@ -26,14 +177,14 @@ Minor. **Penumbra users: read the first entry.**
   address from an affected Zigner.
 - **12-word seeds** work for Penumbra: export and signing used a BIP39 parser
   that accepts only 24 words.
-- Penumbra keys come from penumbra-sdk alone; Zigner's own decaf377, poseidon,
-  f4jumble and AES derivation code is deleted.
+- Penumbra keys come from penumbra-sdk alone; Zigner's own derivation code is
+  deleted, with its `decaf377`, `poseidon377`, `f4jumble` and `aes` deps.
 
 ### Dependencies
 
 - Removed Substrate's wasm executor and the `unwasm` command of
   `generate_message` (host tool), which pulled zstd 0.11 into the build.
-- tokio 1.53.3, zstd-sys 2.1.2, zstd 0.14.3 for new RustSec advisories.
+- `tokio` 1.53.3, `zstd-sys` 2.1.2 and `zstd` 0.14.3 for new RustSec advisories.
 
 ## 0.12.0 - 2026-10-20
 

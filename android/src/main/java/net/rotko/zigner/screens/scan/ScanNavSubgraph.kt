@@ -136,7 +136,7 @@ fun ScanNavSubgraph(
 			}) {
 				LocalErrorBottomSheet(
 					error = LocalErrorSheetModel(
-						title = "Module Update Failed",
+						title = "Module update failed",
 						subtitle = "Failed to stage the module package for installation",
 						details = modulePackageError.value
 					),
@@ -413,7 +413,7 @@ fun ScanNavSubgraph(
 			}
 		)
 	} else if (unifiedSignRequest.value != null) {
-		// Unified transaction screen (currently for zcash simple sign)
+		// Unified transaction screen (Penumbra and Cosmos)
 		UnifiedTransactionScreen(
 			signRequest = unifiedSignRequest.value!!,
 			modifier = Modifier.statusBarsPadding(),
@@ -443,9 +443,6 @@ fun ScanNavSubgraph(
 				scanViewModel.performUnifiedSignRequest(payload, context)
 			},
 			onCosmosSignRequest = { payload ->
-				scanViewModel.performUnifiedSignRequest(payload, context)
-			},
-			onZcashSimpleSign = { payload ->
 				scanViewModel.performUnifiedSignRequest(payload, context)
 			},
 			onUrBackupRestore = { urFrames ->
