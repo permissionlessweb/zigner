@@ -5,7 +5,7 @@
 #[cfg(test)]
 use penumbra_asset as _;
 #[cfg(test)]
-use penumbra_shielded_pool as _;
+use penumbra_sdk_shielded_pool as _;
 
 use sp_runtime::MultiSigner;
 
