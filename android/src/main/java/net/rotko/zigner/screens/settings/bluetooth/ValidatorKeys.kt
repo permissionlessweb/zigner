@@ -5,6 +5,7 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import net.rotko.zigner.domain.storage.ChainRegistry
 
 /**
  * Validator keys for zcinti. One phone holds many. Each key is for Terp.
@@ -28,23 +29,37 @@ internal data class ValidatorKey(
 )
 
 internal object ValidatorKeys {
+	/**
+	 * The chain a key set belongs to is a SETTING, not a constant.
+	 *
+	 * It used to be the literal "terp", in five places, which is how a
+	 * phone that could sign an Akash grant still only ever made Terp
+	 * validator keys.
+	 *
+	 * The chain is per KEY SET (it is stored in the index), and the
+	 * SELECTED chain is the default for a new one.
+	 */
 	const val CHAIN = "terp"
 
+	/** The chain this phone is signing for. */
+	fun chain(context: Context): String = ChainSelection.selected(context)
+
 	fun list(context: Context): List<ValidatorKey> {
+		val chain = chain(context)
 		migrateLegacy(context)
 		val root = readIndex(context)
 		val keys = root.optJSONArray("keys") ?: JSONArray()
 		return assignSlots((0 until keys.length()).mapNotNull { index ->
 			val item = keys.optJSONObject(index) ?: return@mapNotNull null
 			val id = item.optString("id")
-			if (id.isBlank() || item.optString("network", CHAIN) != CHAIN) return@mapNotNull null
+			if (id.isBlank() || item.optString("network", CHAIN) != chain) return@mapNotNull null
 			val raw = File(dir(context, id), "raw")
 			if (!raw.exists()) return@mapNotNull null
 			ValidatorKey(
 				id = id,
-				network = CHAIN,
+				network = chain,
 				chainId = item.optString("chain"),
-				name = item.optString("name").ifBlank { "Terp" },
+				name = item.optString("name").ifBlank { ChainRegistry.titleFor(chain) },
 				pubHex = raw.readBytes().joinToString("") { "%02x".format(it) },
 				slot = item.optString("slot"),
 			)
@@ -88,11 +103,12 @@ internal object ValidatorKeys {
 
 	fun add(context: Context): ValidatorKey {
 		migrateLegacy(context)
+		val chain = chain(context)
 		val have = list(context)
 		val taken = listWithoutMigrate(context).toSet()
 		var n = have.size + 1
-		while ("terp-$n" in taken || dir(context, "terp-$n").exists()) n++
-		val id = "terp-$n"
+		while ("$chain-$n" in taken || dir(context, "$chain-$n").exists()) n++
+		val id = "$chain-$n"
 		val folder = dir(context, id)
 		folder.mkdirs()
 		// Same files the JCA generator wrote (48-byte RFC 8410 PKCS#8, SPKI, raw).
@@ -102,11 +118,17 @@ internal object ValidatorKeys {
 		seed.fill(0)
 		val root = readIndex(context)
 		val keys = root.optJSONArray("keys") ?: JSONArray()
-		keys.put(JSONObject().put("id", id).put("network", CHAIN).put("chain", "").put("name", "Terp $n"))
+		keys.put(
+			JSONObject().put("id", id).put("network", chain).put("chain", "")
+				.put("name", "${ChainRegistry.titleFor(chain)} $n")
+		)
 		root.put("keys", keys)
 		root.put("selected", id)
 		writeIndex(context, root)
-		return ValidatorKey(id, CHAIN, "", "Terp $n", raw.joinToString("") { "%02x".format(it) })
+		return ValidatorKey(
+			id, chain, "", "${ChainRegistry.titleFor(chain)} $n",
+			raw.joinToString("") { "%02x".format(it) }
+		)
 	}
 
 	/**
@@ -119,7 +141,7 @@ internal object ValidatorKeys {
 	 * zcinti2). Rescanning an open key set's own chain just opens it.
 	 */
 	fun acceptQr(context: Context, payload: String, bindTo: String? = null): ValidatorKey {
-		val chainId = parseChain(payload)
+		val chainId = parseChain(context, payload)
 		if (bindTo != null) {
 			list(context).firstOrNull { it.id == bindTo && it.chainId == chainId }?.let { return it }
 			val current = list(context).firstOrNull { it.id == bindTo }
@@ -147,14 +169,26 @@ internal object ValidatorKeys {
 		return acceptQr(context, payload, created.id)
 	}
 
-	fun parseChain(payload: String): String {
+	fun parseChain(context: Context, payload: String): String {
 		val parts = payload.trim().split(":")
 		if ((parts.size != 4 && parts.size != 5) || parts[0] != "zcinti" || parts[1] != "1") {
 			throw IllegalArgumentException("scan the chain QR on the zcinti page")
 		}
-		if (parts[2] != CHAIN) {
-			throw IllegalArgumentException("only Terp is available")
+		// THE QR NAMES THE CHAIN, AND THE PHONE FOLLOWS IT.
+		//
+		// The QR format is zcinti:1:<chain>:<chain-id>[:<slot>], and the
+		// chain field is the chain's NAME ("terp", "akash").
+		//
+		// It used to be compared against a constant, so a QR for any
+		// other chain was refused with "only Terp is available". Now the
+		// name is looked up in the registry, an unknown one is refused by
+		// name, and a KNOWN one is SELECTED -- because the phone signs
+		// for one chain at a time and the QR has just said which.
+		val wanted = parts[2].trim().lowercase()
+		if (ChainRegistry.option(wanted).name != wanted) {
+			throw IllegalArgumentException("this phone does not know the chain \"$wanted\"")
 		}
+		ChainSelection.detect(context, wanted)
 		val chainId = parts[3].trim()
 		if (chainId.isEmpty() || chainId.length > 64 || !chainId.all { it.isLetterOrDigit() || it == '-' || it == '_' }) {
 			throw IllegalArgumentException("that chain id is not usable")
@@ -192,7 +226,7 @@ internal object ValidatorKeys {
 		for (i in 0 until keys.length()) {
 			val item = keys.optJSONObject(i) ?: continue
 			if (item.optString("id") == id) {
-				item.put("network", CHAIN)
+				item.put("network", chain(context))
 				item.put("chain", chainId)
 				if (existing == null) item.put("name", if (same == 0) chainId else "$chainId #${same + 1}")
 			}

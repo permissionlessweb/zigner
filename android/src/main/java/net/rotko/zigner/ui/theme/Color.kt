@@ -169,6 +169,7 @@ fun networkAccent(networkLogo: String): Color =
 		"osmosis" -> Color(0xFF8E5BFF)
 		"celestia" -> Color(0xFF7B2BF9)
 		"terp" -> Color(0xFF1B8A5A)
+		"akash" -> Color(0xFF1F1F1F)
 		"bitcoin", "btc" -> Color(0xFFF7931A)
 		"nostr" -> Color(0xFF8A2BE2)
 		"ethereum", "eth" -> Color(0xFF8A92B2)

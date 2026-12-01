@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.security.SecureRandom
+import net.rotko.zigner.domain.storage.ChainRegistry
 
 /**
  * Process-wide remote signer. Leaving the signer screen does not stop it.
@@ -309,7 +310,8 @@ internal object SignerRuntime {
 	}
 
 	fun setGranter(context: Context, address: String) {
-		if (!address.startsWith("terp1")) return
+		// An account on the SELECTED CHAIN, not a "terp1" string.
+		if (!ChainRegistry.isAccountFor(ChainSelection.selected(context), address)) return
 		GranterAccount.pin(context, address)
 		if (address == granterAccount) {
 			gatt?.publishGranter(address)
@@ -321,7 +323,7 @@ internal object SignerRuntime {
 
 	fun refreshGranter(context: Context) {
 		val address = GranterAccount.lookup(context)
-		if (!address.startsWith("terp1")) return
+		if (!ChainRegistry.isAccountFor(ChainSelection.selected(context), address)) return
 		val changed = address != granterAccount
 		granterAccount = address
 		if (changed) gatt?.publishGranter(address)
@@ -356,7 +358,7 @@ internal object SignerRuntime {
 		// keeps signing; the new key signs only through keyed 0x12 frames
 		// until the user presses Start on it.
 		val incumbent = if (bindTo == null && activeKey(app).isBlank()) {
-			val chain = runCatching { ValidatorKeys.parseChain(payload) }.getOrNull()
+			val chain = runCatching { ValidatorKeys.parseChain(context, payload) }.getOrNull()
 			ValidatorKeys.list(app).filter { it.chainId == chain }.singleOrNull()
 		} else {
 			null

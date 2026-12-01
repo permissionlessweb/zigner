@@ -1278,6 +1278,39 @@ fn get_penumbra_fresh_receive_address(
 /// and generates bech32 addresses for the specified chain (or all if network_name is empty).
 /// The QR data encodes a simple JSON payload for Zafu to import.
 /// Chains the Cosmos account export QR carries an address for (chain id, bech32 prefix).
+/// The bech32 account prefix for a chain, or "" when the signer does not
+/// know it.
+///
+/// The phone's gates used to be string checks for "terp1". The prefix is a
+/// fact about the chain and lives in the Rust chain table, so the phone
+/// and the KMS cannot disagree about it.
+fn cosmos_account_prefix(chain_name: &str) -> String {
+    use db_handling::cosmos::cosmos_chain_info;
+    match cosmos_chain_info(chain_name.trim().to_lowercase().as_str()) {
+        Some(c) => c.prefix.to_string(),
+        None => String::new(),
+    }
+}
+
+/// Whether an address is an account address ON THIS CHAIN.
+///
+/// An unknown chain is false rather than a guess: a phone that does not
+/// know the chain must not wave a stranger's address through.
+fn cosmos_account_is_for_chain(chain_name: &str, address: &str) -> bool {
+    use db_handling::cosmos::{bech32_prefix_of, cosmos_chain_info};
+    let Some(c) = cosmos_chain_info(chain_name.trim().to_lowercase().as_str()) else {
+        return false;
+    };
+    let addr = address.trim();
+    if addr.is_empty() {
+        return false;
+    }
+    match bech32_prefix_of(addr) {
+        Some(hrp) => hrp == c.prefix,
+        None => false,
+    }
+}
+
 fn cosmos_export_chains() -> Vec<(&'static str, &'static str)> {
     use db_handling::cosmos::{PREFIX_CELESTIA, PREFIX_NOBLE, PREFIX_OSMOSIS, PREFIX_TERP};
     vec![

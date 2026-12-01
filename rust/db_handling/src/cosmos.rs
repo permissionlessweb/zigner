@@ -105,6 +105,10 @@ pub const PREFIX_JUNO: &str = "juno";
 pub const SLIP0044_JUNO: u32 = 118;
 pub const PREFIX_ATOMONE: &str = "atone";
 pub const SLIP0044_ATOMONE: u32 = 118;
+/// Akash. The rental chain: a lease is a deployment, and the wallet that
+/// pays for it is an ephemeral account authorised by a cold one.
+pub const PREFIX_AKASH: &str = "akash";
+pub const SLIP0044_AKASH: u32 = 118;
 
 /// Static description of a known Cosmos SDK chain. This table is only a
 /// fallback: the signer prefers the bech32 prefix of the request's own signer
@@ -175,6 +179,11 @@ pub const KNOWN_COSMOS_CHAINS: &[CosmosChainInfo] = &[
         name: "atomone",
         prefix: PREFIX_ATOMONE,
         coin_type: SLIP0044_ATOMONE,
+    },
+    CosmosChainInfo {
+        name: "akash",
+        prefix: PREFIX_AKASH,
+        coin_type: SLIP0044_AKASH,
     },
 ];
 

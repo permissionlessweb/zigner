@@ -25,6 +25,9 @@ import org.json.JSONObject
 import net.rotko.zigner.domain.scan.ScanCapability
 import net.rotko.zigner.domain.scan.ScanPolicy
 import timber.log.Timber
+import net.rotko.zigner.dependencygraph.ServiceLocator
+import net.rotko.zigner.domain.storage.ChainRegistry
+import net.rotko.zigner.screens.settings.bluetooth.ChainSelection
 
 
 private const val PROBE_EVERY_N = 4
@@ -586,10 +589,30 @@ class CameraViewModel() : ViewModel() {
 		if (!json.has("msgs") || !json.has("chain_id")) return null
 		val doc = trimmed.toByteArray(Charsets.UTF_8)
 		if (doc.isEmpty() || doc.size > 65536) return null
+		// THE CHAIN THE REQUEST IS FOR, TAKEN FROM THE REQUEST.
+		//
+		// The frame carries the chain name, and it used to carry "terp"
+		// whatever the document said. A doc for another chain was
+		// therefore framed as a Terp request, and the phone signed it
+		// against the wrong chain.
+		//
+		// The doc's own chain_id names the chain exactly, so the frame is
+		// built from THAT. And the phone's selected chain follows it, so
+		// the operator is not asked to pick a chain the request already
+		// names.
+		val chainId = json.optString("chain_id")
+		val chain = ChainRegistry.nameForChainId(chainId) ?: ChainRegistry.DEFAULT_NAME
+		// The auto-detect: the request names its chain, so the phone
+		// follows it. The view model has no context of its own, so it
+		// uses the app's.
+		try {
+			ChainSelection.detect(ServiceLocator.appContext, chainId)
+		} catch (_: Throwable) {
+		}
 		val out = java.io.ByteArrayOutputStream(16 + doc.size)
 		out.write(byteArrayOf(0x53, 0x05, 0x10))
 		out.write(byteArrayOf(0, 0, 0, 0))
-		val name = "terp".toByteArray(Charsets.US_ASCII)
+		val name = chain.toByteArray(Charsets.US_ASCII)
 		out.write(name.size)
 		out.write(name)
 		val size = doc.size

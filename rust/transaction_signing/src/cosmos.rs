@@ -2269,6 +2269,76 @@ mod tests {
         assert!(signers.iter().all(|signer| signer == "terp1cold"));
     }
 
+    /// The Akash rental grant is an ordinary Cosmos authz + feegrant pair.
+    /// The core must display it (not as `blind`) and survive the QR envelope
+    /// the KMS producer emits today, which still names the chain `terp`.
+    #[test]
+    fn akash_lease_grant_is_displayed_and_survives_the_kms_qr() {
+        const GRANTER: &str = "akash1sqczdzsyfzry02duvj50t0cucmdj05cqj6sk68";
+        const GRANTEE: &str = "akash1qypqxpq9qcrsszg2pvxq6rs0zqg3yyc5lzv7xu";
+        let doc = serde_json::json!({
+            "account_number": "7",
+            "chain_id": "akash-1",
+            "fee": { "amount": [{ "amount": "40000", "denom": "uakt" }], "gas": "800000" },
+            "memo": "cw-orch-session:v1",
+            "sequence": "2",
+            "msgs": [
+                {
+                    "type": "cosmos-sdk/MsgGrant",
+                    "value": {
+                        "granter": GRANTER,
+                        "grantee": GRANTEE,
+                        "grant": {
+                            "authorization": {
+                                "type": "cosmos-sdk/GenericAuthorization",
+                                "value": { "msg": "/akash.deployment.v1beta4.MsgCreateDeployment" }
+                            },
+                            "expiration": "2026-12-01T00:00:00Z"
+                        }
+                    }
+                },
+                {
+                    "type": "cosmos-sdk/MsgGrantAllowance",
+                    "value": {
+                        "granter": GRANTER,
+                        "grantee": GRANTEE,
+                        "allowance": {
+                            "type": "cosmos-sdk/BasicAllowance",
+                            "value": {
+                                "spend_limit": [{ "amount": "50000000", "denom": "uakt" }],
+                                "expiration": "2026-12-01T00:00:00Z"
+                            }
+                        }
+                    }
+                }
+            ]
+        });
+        let doc_bytes = serde_json::to_vec(&doc).unwrap();
+        let display = CosmosSignDocDisplay::from_json(&doc_bytes).unwrap();
+        assert_eq!(display.msgs.len(), 2);
+        assert_eq!(display.msgs[0].msg_type, "Grant");
+        assert_eq!(
+            display.msgs[0].amount,
+            "/akash.deployment.v1beta4.MsgCreateDeployment"
+        );
+        assert!(display.msgs[0].detail.contains(GRANTEE));
+        assert!(!display.msgs[0].blind);
+        assert_eq!(display.msgs[1].msg_type, "Fee grant");
+        assert_eq!(display.msgs[1].amount, "50000000 uakt");
+        assert!(!display.msgs[1].blind);
+        let signers = extract_signers(&doc_bytes).unwrap();
+        assert_eq!(signers, vec![GRANTER.to_string(); 2]);
+
+        // The producer's current envelope names the chain `terp`; the signer
+        // must still resolve the akash1 prefix from the signer address.
+        for name in ["terp", "akash"] {
+            let qr = hex::encode(encode_cosmos_sign_request(0, name, &doc_bytes, 0, None));
+            let req = CosmosSignRequest::from_qr_hex(&qr).unwrap();
+            assert_eq!(req.chain_name, name);
+            assert_eq!(req.sign_doc_bytes, doc_bytes);
+        }
+    }
+
     #[test]
     fn wasm_grant_lists_each_store_hash_and_each_contract_call() {
         let sign_doc = serde_json::json!({

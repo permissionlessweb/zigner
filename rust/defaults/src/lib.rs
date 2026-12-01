@@ -133,7 +133,7 @@ struct DefaultNetworkInfo {
 /// Populate `DefaultNetworkInfo` for default networks
 /// Zigner focuses on Penumbra and Zcash - Substrate networks kept for compatibility
 #[cfg(feature = "active")]
-fn default_network_info() -> [DefaultNetworkInfo; 11] {
+fn default_network_info() -> [DefaultNetworkInfo; 12] {
     [
         // Substrate networks first (tests index into this array)
         DefaultNetworkInfo {
@@ -341,6 +341,31 @@ fn default_network_info() -> [DefaultNetworkInfo; 11] {
             secondary_color: String::from("#146B46"),
             title: String::from("Terp"),
             unit: String::from("TERP"),
+        },
+        // Akash is the rental chain: a lease is a deployment, and the
+        // wallet that pays for it is an ephemeral account that a cold one
+        // authorises.
+        //
+        // The bech32 prefix is `akash` and the coin type is the Cosmos
+        // one. The node field is the public endpoint; the air-gapped
+        // signer does not dial it.
+        DefaultNetworkInfo {
+            address: String::from("https://rpc.akashfor.tech:443"),
+            base58prefix: 0,
+            color: String::from("#1F1F1F"),
+            decimals: 6,
+            encryption: Encryption::Cosmos,
+            genesis_hash: H256::from_str(
+                "00000000000000000000000000000000000000000000616b6173682d31000001",
+            )
+            .expect("known value"),
+            logo: String::from("akash"),
+            name: String::from("akash"),
+            order: 11,
+            path_id: String::from("m/44'/118'/0'/0/0"),
+            secondary_color: String::from("#4A4A4A"),
+            title: String::from("Akash"),
+            unit: String::from("AKT"),
         },
     ]
 }

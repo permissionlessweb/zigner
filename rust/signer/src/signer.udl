@@ -631,6 +631,28 @@ interface ScreenData {
 namespace signer {
     FooterButton? action_get_name([ByRef] Action action);
 
+    // The bech32 account prefix for a chain, or "" when the signer does not
+    // know the chain.
+    //
+    // THE GATES ON THE PHONE USED TO BE STRING CHECKS FOR "terp1".
+    //
+    // That is how a phone that can already PARSE AND SIGN an Akash grant
+    // still refuses an akash1 owner: the core is generic Cosmos, and the
+    // surface around it was not.
+    //
+    // The prefix is a fact about the chain, and it lives in ONE table --
+    // the Rust chain table -- so the phone and the KMS cannot disagree
+    // about what a chain's addresses look like.
+    string cosmos_account_prefix([ByRef] string chain_name);
+
+    // Whether an address is an account address ON THIS CHAIN.
+    //
+    // True only when the chain is known, the prefix matches, and the
+    // address is well-formed bech32. An unknown chain is false, not a
+    // guess: a phone that does not know the chain must not wave a
+    // stranger's address through.
+    boolean cosmos_account_is_for_chain([ByRef] string chain_name, [ByRef] string address);
+
     // ── protocol module runtime (docs/keystone-compat-pczt-signing.md) ──
     // Loads the wasm protocol module (APK asset or A/B slot) and drives the
     // PCZT flows. Module bytes are passed per-call for now; slot management

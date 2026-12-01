@@ -890,6 +890,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -904,6 +905,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -933,6 +935,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -948,6 +951,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -996,6 +1000,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1011,6 +1016,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1040,6 +1046,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1055,6 +1062,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1077,6 +1085,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1092,6 +1101,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1169,6 +1179,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1183,6 +1194,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1210,6 +1222,7 @@ Metadata:
     westend9010
     westend9070
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1224,6 +1237,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1253,7 +1267,7 @@ fn load_known_types_upd_general_verifier() {
     populate_cold(&db, Verifier { v: None }).unwrap();
     let line = fs::read_to_string("for_tests/types_info_Alice.txt").unwrap();
     let output = produce_output(&db, line.trim()).unwrap();
-    let warning = "Received message is verified by a new general verifier. Currently no general verifier is set, and proceeding will update the general verifier to the received value. All previously acquired information associated with general verifier will be purged. Affected network specs entries: Celestia, Cosmos Hub, Kusama, Noble, Osmosis, Penumbra, Polkadot, Terp, Terra, Westend, Zcash; affected metadata entries: kusama2030, polkadot30, westend9000, westend9010. Types information is purged.".to_string();
+    let warning = "Received message is verified by a new general verifier. Currently no general verifier is set, and proceeding will update the general verifier to the received value. All previously acquired information associated with general verifier will be purged. Affected network specs entries: Akash, Celestia, Cosmos Hub, Kusama, Noble, Osmosis, Penumbra, Polkadot, Terp, Terra, Westend, Zcash; affected metadata entries: kusama2030, polkadot30, westend9000, westend9010. Types information is purged.".to_string();
 
     let warning2 =
         "Received types information is identical to the one that was in the database.".to_string();
@@ -1323,6 +1337,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1337,6 +1352,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1362,6 +1378,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -1451,6 +1468,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1465,6 +1483,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -1491,6 +1510,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1505,6 +1525,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -1594,6 +1615,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1608,6 +1630,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1634,6 +1657,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1649,6 +1673,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1726,6 +1751,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1741,6 +1767,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -1766,7 +1793,7 @@ Identities:
             .unwrap();
     let output = produce_output(&db, line.trim()).unwrap();
     let warning_1 = "Received message is verified. Currently no verifier is set for network with genesis hash 6bfe24dca2a3be10f22212678ac13a6446ec764103c0f3471c71609eac384aae and no general verifier is set. Proceeding will update the network verifier to general. All previously acquired network information that was received unverified will be purged. Affected network specs entries: dock-pos-main-runtime-sr25519; affected metadata entries: dock-pos-main-runtime31.".to_string();
-    let warning_2 = "Received message is verified by a new general verifier. Currently no general verifier is set, and proceeding will update the general verifier to the received value. All previously acquired information associated with general verifier will be purged. Affected network specs entries: Celestia, Cosmos Hub, Kusama, Noble, Osmosis, Penumbra, Polkadot, Terp, Terra, Westend, Zcash; affected metadata entries: kusama2030, polkadot30, westend9000, westend9010. Types information is purged.".to_string();
+    let warning_2 = "Received message is verified by a new general verifier. Currently no general verifier is set, and proceeding will update the general verifier to the received value. All previously acquired information associated with general verifier will be purged. Affected network specs entries: Akash, Celestia, Cosmos Hub, Kusama, Noble, Osmosis, Penumbra, Polkadot, Terp, Terra, Westend, Zcash; affected metadata entries: kusama2030, polkadot30, westend9000, westend9010. Types information is purged.".to_string();
     let warning_3 = "Received network specs information for dock-pos-main-runtime-sr25519 is same as the one already in the database.".to_string();
 
     let reply_known = TransactionCardSet {
@@ -1853,6 +1880,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -1944,6 +1972,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1958,6 +1987,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -1984,6 +2014,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -1999,6 +2030,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -2076,6 +2108,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -2091,6 +2124,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -2197,6 +2231,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -2212,6 +2247,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -2317,6 +2353,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -2332,6 +2369,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -2414,6 +2452,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -2428,6 +2467,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -2455,6 +2495,7 @@ Metadata:
     westend9010
     westend9111
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -2469,6 +2510,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"","identicon":"<empty>","encryption":"none"}
@@ -3227,7 +3269,7 @@ fn proper_hold_display() {
     }
 
     let line = fs::read_to_string("for_tests/types_info_Alice.txt").unwrap();
-    let warning_1 = "Received message is verified by a new general verifier. Currently no general verifier is set, and proceeding will update the general verifier to the received value. All previously acquired information associated with general verifier will be purged. Affected network specs entries: Celestia, Cosmos Hub, Kusama, Noble, Osmosis, Penumbra, Polkadot, Terp, Terra, Westend, Zcash, westend-ed25519; affected metadata entries: kusama2030, polkadot30, westend9000, westend9010. Types information is purged.".to_string();
+    let warning_1 = "Received message is verified by a new general verifier. Currently no general verifier is set, and proceeding will update the general verifier to the received value. All previously acquired information associated with general verifier will be purged. Affected network specs entries: Akash, Celestia, Cosmos Hub, Kusama, Noble, Osmosis, Penumbra, Polkadot, Terp, Terra, Westend, Zcash, westend-ed25519; affected metadata entries: kusama2030, polkadot30, westend9000, westend9010. Types information is purged.".to_string();
     let warning_2 =
         "Received types information is identical to the one that was in the database.".to_string();
 
@@ -3319,6 +3361,7 @@ Metadata:
     kusama2030
     polkadot30
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -3332,6 +3375,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -3413,6 +3457,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -3428,6 +3473,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -3463,6 +3509,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -3477,6 +3524,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -3517,6 +3565,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -3532,6 +3581,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
@@ -3573,6 +3623,7 @@ Metadata:
     westend9000
     westend9010
 Network Specs:
+    0700000000000000000000000000000000000000000000616b6173682d31000001: Akash (akash with cosmos)
     070000000000000000000000000000000000000063656c65737469610000000001: Celestia (celestia with cosmos)
     07000000000000000000000000000000000000636f736d6f736875622d34000001: Cosmos Hub (cosmos with cosmos)
     01b0a8d493285c2df73290dfb7e61f870f17b41801197a149ca93654499ea3dafe: Kusama (kusama with sr25519)
@@ -3588,6 +3639,7 @@ Network Specs:
 Verifiers:
     0000000000000000000000000000000000000000000000000000000000006532: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     0000000000000000000000000000000000000000000000746572702d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
+    00000000000000000000000000000000000000000000616b6173682d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000000006e6f626c652d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     00000000000000000000000000000000000000006f736d6f7369732d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}
     000000000000000000000000000000000000000070686f656e69782d31000001: "type":"general","details":{"public_key":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","identicon":"d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d","encryption":"sr25519"}

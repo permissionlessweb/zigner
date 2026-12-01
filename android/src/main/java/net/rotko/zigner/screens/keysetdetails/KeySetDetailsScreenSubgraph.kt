@@ -98,8 +98,18 @@ fun KeySetDetailsScreenSubgraph(
 
 		KeySetDetailsScreenState.LoadingState, null -> WaitingScreen(stringResource(R.string.waiting_loading_keys))
 		is KeySetDetailsScreenState.Data -> {
+			// The granter is the key set's account ON THE SELECTED CHAIN.
+			//
+			// It used to be the first "terp1" address in the set, which
+			// is how a key set with an Akash account in it bound a Terp
+			// address as the owner.
+			val chain = net.rotko.zigner.screens.settings.bluetooth.ChainSelection.selected(context)
+			val chainTitle = net.rotko.zigner.domain.storage.ChainRegistry.titleFor(chain)
 			val terpGranter = state.filteredModel.keysAndNetwork
-				.firstOrNull { it.key.base58.startsWith("terp1") && it.network.networkTitle.contains("terp", ignoreCase = true) }
+				.firstOrNull {
+					it.network.networkTitle.contains(chainTitle, ignoreCase = true) &&
+						net.rotko.zigner.domain.storage.ChainRegistry.isAccountFor(chain, it.key.base58)
+				}
 				?.key?.base58
 			LaunchedEffect(state.filteredModel.root.seedName, terpGranter) {
 				if (!terpGranter.isNullOrBlank()) {
@@ -138,7 +148,10 @@ fun KeySetDetailsScreenSubgraph(
 						menuNavController.navigate(KeySetDetailsMenuSubgraph.show_root)
 					},
 					onOpenKey = { keyAddr: String, keySpecs: String ->
-						if (keyAddr.startsWith("terp1")) {
+						// Opening a key on the selected chain makes it the
+						// granter. Opening one on ANOTHER chain does not:
+						// the granter is the owner of THIS chain's slot.
+						if (net.rotko.zigner.domain.storage.ChainRegistry.isAccountFor(chain, keyAddr)) {
 							net.rotko.zigner.screens.settings.bluetooth.SignerRuntime.setGranter(context, keyAddr)
 						}
 						coreNavController.navigate(

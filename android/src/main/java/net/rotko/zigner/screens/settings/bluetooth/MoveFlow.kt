@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.io.File
 import java.security.SecureRandom
+import net.rotko.zigner.domain.storage.ChainRegistry
 
 /**
  * Android side of the phone-to-phone QR move (see MoveQr). UI state lives
@@ -228,7 +229,11 @@ internal object MoveFlow {
 			// Only a completed import uses up the nonce.
 			MoveStore.markNonce(b, s.nonceHex)
 			if (kms == null) File(b, "zcinti-kms.peer").writeBytes(s.kmsPub)
-			if (o.owner.startsWith("terp1")) GranterAccount.pin(context, o.owner)
+			// The owner is an account on the chain the request names, so
+			// an Akash move flow pins an Akash owner.
+			if (ChainRegistry.isAccountFor(ChainSelection.selected(context), o.owner)) {
+				GranterAccount.pin(context, o.owner)
+			}
 			val (priv, _) = ValidatorKeys.materialFor(context, key.id)
 			val msg = MoveQr.ackMessage(s, o.pub, o.target)
 			val sig = try { MoveQr.sign(priv, msg) } finally { priv.wipe() }

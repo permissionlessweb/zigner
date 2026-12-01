@@ -88,6 +88,7 @@ private fun SignerKeySets() {
 	var scanBind by remember { mutableStateOf<String?>(null) }
 	var openId by remember { mutableStateOf<String?>(null) }
 	var tab by remember { mutableStateOf(0) }
+	var chainSheet by remember { mutableStateOf(false) }
 	val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
 		scanning = granted
 		if (!granted) SignerRuntime.status = "allow the camera to scan the chain QR"
@@ -150,6 +151,7 @@ private fun SignerKeySets() {
 			)
 			else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 				ScanHeader()
+				ChainPickerButton(onClick = { chainSheet = true })
 				RetireProofCard()
 				PairingCard(onScan = { beginScan(null) })
 				Text("VALIDATORS", style = SignerTypeface.CaptionM, color = MaterialTheme.colors.textSecondary)
@@ -195,6 +197,9 @@ private fun SignerKeySets() {
 				SignerDetailsCard()
 				if (SignerRuntime.status.isNotBlank()) {
 					Text(SignerRuntime.status, style = SignerTypeface.BodyM, color = MaterialTheme.colors.textSecondary)
+				}
+				if (chainSheet) {
+					ChainPickerSheet(onDismiss = { chainSheet = false })
 				}
 			}
 		}

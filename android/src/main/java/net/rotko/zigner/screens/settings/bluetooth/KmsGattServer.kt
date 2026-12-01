@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import java.security.PrivateKey
 import java.util.UUID
+import net.rotko.zigner.domain.storage.ChainRegistry
 
 internal data class SignedRow(
 	val height: Long,
@@ -265,7 +266,10 @@ internal class KmsGattServer(
 	}
 
 	fun publishGranter(address: String) {
-		if (!address.startsWith("terp1")) return
+		// An account on the SELECTED CHAIN. The KMS is told the owner it
+		// is signing for; the KMS checks that owner against the chain it
+		// is configured for.
+		if (!ChainRegistry.isAccountFor(ChainSelection.selected(app), address)) return
 		val value = address.toByteArray(Charsets.UTF_8)
 		val current = server ?: return
 		val characteristic = granterChar ?: return
@@ -310,7 +314,7 @@ internal class KmsGattServer(
 
 	private fun granterBytes(): ByteArray {
 		val address = SignerRuntime.granterAccount.ifBlank { GranterAccount.lookup(app) }
-		if (!address.startsWith("terp1")) return ByteArray(0)
+		if (!ChainRegistry.isAccountFor(ChainSelection.selected(app), address)) return ByteArray(0)
 		SignerRuntime.granterAccount = address
 		return address.toByteArray(Charsets.UTF_8)
 	}
