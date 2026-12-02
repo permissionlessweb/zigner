@@ -22,7 +22,6 @@ import net.rotko.zigner.domain.Callback
 import net.rotko.zigner.ui.theme.*
 import io.parity.signer.uniffi.authSignChallenge
 import io.parity.signer.uniffi.authDeriveIdentity
-import io.parity.signer.uniffi.encodeToQr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -206,20 +205,17 @@ fun AuthChallengeScreen(
 					color = MaterialTheme.colors.textTertiary,
 					modifier = Modifier.padding(bottom = 8.dp)
 				)
-				val qrBytes = remember(responseJson) {
-					try {
-						val bytes = responseJson.toByteArray(Charsets.UTF_8).map { it.toUByte() }
-						kotlinx.coroutines.runBlocking { encodeToQr(bytes, false) }
-					} catch (_: Exception) { null }
-				}
+				// The provider encodes its input. Pass the response JSON itself:
+				// handing it a PNG would put PNG bytes in the QR, which no
+				// scanner decodes back into a response.
 				Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-					if (qrBytes != null) {
-						AnimatedQrKeysInfo<List<List<UByte>>>(
-							input = listOf(qrBytes),
-							provider = EmptyQrCodeProvider(),
-							modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
-						)
-					}
+					AnimatedQrKeysInfo<List<List<UByte>>>(
+						input = listOf(
+							responseJson.toByteArray(Charsets.UTF_8).map { it.toUByte() },
+						),
+						provider = EmptyQrCodeProvider(),
+						modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)
+					)
 				}
 				SignerDivider()
 				Spacer(modifier = Modifier.height(16.dp))

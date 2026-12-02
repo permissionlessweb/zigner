@@ -95,4 +95,23 @@ mod tests {
         let data = "secret:0xe5be9a5092b81bca64be81d212e7f2f9eba183bb7a90954f7b76361f6edb5c0a:e143f23803ac50e8f6f8e62695d1ce9e4e1d68aa36c1cd2cfd15340213f3423e";
         assert!(png_qr_from_string(data, DataType::Sensitive).is_ok());
     }
+
+    /// A 128-character hex signature (the release-sign QR payload) encodes to a
+    /// PNG larger than the 2953-byte cap, so re-encoding that PNG must fail.
+    /// This is the regression guard for the release screen that pre-encoded a
+    /// signature to PNG and then handed it to a provider that encodes again.
+    #[test]
+    fn signature_png_cannot_be_re_encoded() {
+        let signature_hex = "ab".repeat(64);
+        let png = png_qr(signature_hex.as_bytes(), DataType::Regular).unwrap();
+        assert!(
+            png.len() > 2953,
+            "signature PNG is {} bytes; expected more than the 2953-byte QR cap",
+            png.len()
+        );
+        assert!(
+            png_qr(&png, DataType::Regular).is_err(),
+            "re-encoding an already-encoded PNG must be rejected"
+        );
+    }
 }
