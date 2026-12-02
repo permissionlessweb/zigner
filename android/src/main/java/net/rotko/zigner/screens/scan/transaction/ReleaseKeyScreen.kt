@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.parity.signer.uniffi.encodeToQr
 import io.parity.signer.uniffi.releaseSigningPubkey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -142,27 +141,28 @@ fun ReleaseKeyScreen(
 			)
 
 			Spacer(Modifier.padding(top = 16.dp))
-			val qr = remember(pubkeyHex) {
+			// Transport the 32 RAW key bytes as base64 (44 chars), not the
+			// 64-char hex string. Half the payload -> a much sparser QR a
+			// poor desktop webcam can actually lock. Signatures are untagged,
+			// so there is no slot to encode alongside it. The ceremony page
+			// base64-decodes this back to the key.
+			//
+			// Pass the base64 text to the provider; it does the encoding.
+			// Pre-encoding to a PNG here would put PNG bytes in the QR.
+			val qrData = remember(pubkeyHex) {
 				runCatching {
-					// Transport the 32 RAW key bytes as base64 (44 chars), not the
-					// 64-char hex string. Half the payload -> a much sparser QR a
-					// poor desktop webcam can actually lock. Signatures are untagged,
-					// so there is no slot to encode alongside it. The ceremony page
-					// base64-decodes this back to the key.
 					val raw = pubkeyHex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-					val b64 = android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP)
-					kotlinx.coroutines.runBlocking {
-						encodeToQr(b64.toByteArray(Charsets.UTF_8).map { it.toUByte() }, false)
-					}
+					android.util.Base64.encodeToString(raw, android.util.Base64.NO_WRAP)
+						.toByteArray(Charsets.UTF_8).map { it.toUByte() }
 				}.getOrNull()
 			}
 			Box(
 				modifier = Modifier.fillMaxWidth().heightIn(min = 260.dp),
 				contentAlignment = Alignment.Center,
 			) {
-				if (qr != null) {
+				if (qrData != null) {
 					AnimatedQrKeysInfo<List<List<UByte>>>(
-						input = listOf(qr),
+						input = listOf(qrData),
 						provider = EmptyQrCodeProvider(),
 						modifier = Modifier.fillMaxWidth(),
 					)

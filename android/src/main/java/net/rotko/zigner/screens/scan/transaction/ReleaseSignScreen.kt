@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.parity.signer.uniffi.ReleaseSigningRequest
-import io.parity.signer.uniffi.encodeToQr
 import io.parity.signer.uniffi.releaseSignRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -180,33 +179,21 @@ fun ReleaseSignScreen(
 				)
 
 				Spacer(Modifier.padding(top = 16.dp))
-				val qr = remember(signatureHex) {
-					runCatching {
-						// Just the signature hex - `modpack assemble --sig` takes it
-						// untagged; the verifier matches it against the pinned keys.
-						kotlinx.coroutines.runBlocking {
-							encodeToQr(signatureHex.toByteArray(Charsets.UTF_8).map { it.toUByte() }, false)
-						}
-					}.getOrNull()
-				}
 				Box(
 					modifier = Modifier.fillMaxWidth().heightIn(min = 280.dp),
 					contentAlignment = Alignment.Center,
 				) {
-					if (qr != null) {
-						AnimatedQrKeysInfo<List<List<UByte>>>(
-							input = listOf(qr),
-							provider = EmptyQrCodeProvider(),
-							modifier = Modifier.fillMaxWidth(),
-						)
-					} else {
-						Text(
-							text = signatureHex,
-							color = MaterialTheme.colors.primary,
-							fontFamily = FontFamily.Monospace,
-							fontSize = 11.sp,
-						)
-					}
+					// The provider encodes its input. Feed it the signature itself,
+					// not a PNG: encoding a 128-char signature already yields a
+					// ~3.4 KB image, and re-encoding that exceeds qrcode_static's
+					// 2953-byte payload cap. The hex text below is the fallback.
+					AnimatedQrKeysInfo<List<List<UByte>>>(
+						input = listOf(
+							signatureHex.toByteArray(Charsets.US_ASCII).map { it.toUByte() },
+						),
+						provider = EmptyQrCodeProvider(),
+						modifier = Modifier.fillMaxWidth(),
+					)
 				}
 
 				Spacer(Modifier.padding(top = 16.dp))
