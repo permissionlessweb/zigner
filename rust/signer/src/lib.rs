@@ -5323,22 +5323,31 @@ pub fn decode_ur_zcash_sign_batch(
     // Keystone wallets show the UR upper-cased (QR alphanumeric mode); the
     // decoder only takes the lower-case form.
     let ur_parts: Vec<String> = ur_parts.iter().map(|p| p.to_lowercase()).collect();
-    let entries = parse_cbor_bytes_map(&ur_message(&ur_parts)?)?;
+    let cbor = ur_message(&ur_parts)?;
+    if cbor.len() > KEYSTONE_BATCH_MAX_BYTES + 64 {
+        return Err(err(format!(
+            "zcash-sign-batch: request exceeds {KEYSTONE_BATCH_MAX_BYTES} bytes"
+        )));
+    }
+    let mut entries = parse_cbor_bytes_map(&cbor).map_err(|e| match e {
+        ErrorDisplayed::Str { s } => err(format!("zcash-sign-batch: {s}")),
+        other => other,
+    })?;
     if entries.len() != 2 {
         return Err(err(format!(
             "zcash-sign-batch: expected 2 CBOR fields, got {}",
             entries.len()
         )));
     }
-    let field = |key: u8| {
+    let mut take_field = |key: u8| {
         entries
             .iter()
-            .find(|(k, _)| *k == key)
-            .map(|(_, v)| v.clone())
+            .position(|(k, _)| *k == key)
+            .map(|idx| entries.swap_remove(idx).1)
             .ok_or_else(|| err(format!("zcash-sign-batch: missing field {key}")))
     };
-    let data = field(1)?;
-    let request_id = field(2)?;
+    let data = take_field(1)?;
+    let request_id = take_field(2)?;
     if request_id.is_empty() {
         return Err(err("zcash-sign-batch: request id must not be empty".to_string()));
     }
@@ -5497,7 +5506,9 @@ pub fn encode_ur_zcash_batch_sig_result(
 /// CBOR byte string (major type 2), shortest-form length.
 fn cbor_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
     let start = out.len();
-    cbor_uint(out, bytes.len() as u32);
+    let len = <u32 as std::convert::TryFrom<usize>>::try_from(bytes.len())
+        .expect("CBOR byte string exceeds u32::MAX");
+    cbor_uint(out, len);
     out[start] |= 0x40;
     out.extend_from_slice(bytes);
 }
@@ -6255,6 +6266,20 @@ mod zcash_pczt_tests {
         response.extend_from_slice(&[7u8; 64]);
         assert!(super::encode_ur_zcash_batch_sig_result(&response, b"r", 2, &[0, 14, 0], 0).is_err());
         assert!(super::encode_ur_zcash_batch_sig_result(&response, b"r", 1, &[0, 14, 0], 0).is_ok());
+    }
+
+    #[test]
+    fn malformed_cbor_in_keystone_batch_keeps_prefix_for_scanner() {
+        // A complete single-part UR whose CBOR is not a map must still carry
+        // the zcash-sign-batch: prefix so CameraViewModel surfaces the error
+        // instead of hanging silently.
+        let part = ur::ur::encode(&[0x00], &ur::Type::Custom("zcash-sign-batch"));
+        match super::decode_ur_zcash_sign_batch(vec![part]) {
+            Err(super::ErrorDisplayed::Str { s }) => {
+                assert!(s.starts_with("zcash-sign-batch:"), "unexpected error: {}", s);
+            }
+            other => panic!("expected prefixed refusal, got {:?}", other.map(|r| r.count)),
+        }
     }
 
     /// zafu's real compact requests (zcli-dumped fixtures, cmx / ciphertexts /

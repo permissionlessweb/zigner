@@ -106,7 +106,7 @@ fun ModulePcztScreen(
 	var payload by remember(payloadHex) {
 		mutableStateOf(runCatching { payloadHex.decodeHex() }.getOrDefault(ByteArray(0)))
 	}
-	var keystoneBatch by remember { mutableStateOf<ZcashSignBatchRequest?>(null) }
+	var keystoneBatch by remember(keystoneBatchUrParts) { mutableStateOf<ZcashSignBatchRequest?>(null) }
 
 	LaunchedEffect(payloadHex, keystoneBatchUrParts) {
 		try {
@@ -251,7 +251,7 @@ fun ModulePcztScreen(
 									state = ModulePcztState.DISPLAY_RESPONSE
 								} catch (e: Exception) {
 									Timber.e(e, "protocol module sign failed")
-									errorDetail = e.message ?: ""
+									errorDetail = (e as? ErrorDisplayed.Str)?.s ?: e.message ?: ""
 									state = ModulePcztState.MODULE_ERROR
 								}
 							}
