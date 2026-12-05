@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import net.rotko.zigner.R
 import net.rotko.zigner.components.base.BottomSheetHeader
 import net.rotko.zigner.components.base.BottomSheetSubtitle
+import net.rotko.zigner.components.base.PrimaryButtonWide
 import net.rotko.zigner.components.base.SignerDivider
 import net.rotko.zigner.components.sharedcomponents.SnackBarCircularCountDownTimer
 import net.rotko.zigner.domain.Callback
@@ -30,13 +31,20 @@ fun SeedBackupFullOverlayBottomSheet(
 	seedName: String,
 	getSeedPhraseForBackup: suspend (String) -> String?,
 	onClose: Callback,
+	onBackupConfirmed: Callback? = null,
 ) {
 	val timerSize = remember {
 		mutableStateOf(80.dp)
 	}
 
 	BottomSheetWrapperRoot(onClosedAction = onClose) {
-		SeedBackupBottomSheet(seedName, timerSize, getSeedPhraseForBackup, onClose)
+		SeedBackupBottomSheet(
+			seedName,
+			timerSize,
+			getSeedPhraseForBackup,
+			onClose,
+			onBackupConfirmed,
+		)
 	}
 	Row(modifier = Modifier.fillMaxSize()) {
 		SnackBarCircularCountDownTimer(
@@ -55,6 +63,7 @@ private fun SeedBackupBottomSheet(
 	timerSize: State<Dp>,
 	getSeedPhraseForBackup: suspend (String) -> String?,
 	onClose: Callback,
+	onBackupConfirmed: Callback? = null,
 ) {
 	var seedPhrase by remember { mutableStateOf("") }
 	if (LocalInspectionMode.current) {
@@ -77,6 +86,13 @@ private fun SeedBackupBottomSheet(
 				Modifier.padding(top = 14.dp, bottom = 8.dp)
 			)
 			SeedPhraseBox(seedPhrase)
+			if (seedPhrase.isNotEmpty() && onBackupConfirmed != null) {
+				PrimaryButtonWide(
+					label = stringResource(R.string.new_key_set_backup_paper_button),
+					modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+					onClicked = onBackupConfirmed,
+				)
+			}
 			Spacer(modifier = Modifier.size(height = timerSize.value, width = 1.dp))
 		}
 	}
