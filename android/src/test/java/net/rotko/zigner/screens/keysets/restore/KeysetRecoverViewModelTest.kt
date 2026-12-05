@@ -1,5 +1,6 @@
 package net.rotko.zigner.screens.keysets.restore
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -194,5 +195,97 @@ class KeysetRecoverViewModelTest {
 		assertTrue(vm.recoverSeed.value.canProceed)
 		vm.onUserInput(" ar")
 		assertFalse(vm.recoverSeed.value.canProceed)
+	}
+
+	@Test
+	fun twentyFourWordsWithPartialLastWordCannotProceed() = runTest(testDispatcher) {
+		val vm = makeViewModel()
+		repeat(23) { vm.onAddword("abandon") }
+		advanceUntilIdle()
+
+		vm.onUserInput(" ar")
+		advanceUntilIdle()
+
+		val state = vm.recoverSeed.value
+		assertEquals(23, state.enteredWords.size)
+		assertFalse(state.validSeed)
+		assertFalse(state.canProceed)
+	}
+
+	@Test
+	fun deleting24thWordImmediatelyDisablesNext() = runTest(testDispatcher) {
+		val vm = makeViewModel()
+		repeat(23) { vm.onAddword("abandon") }
+		vm.onAddword("art")
+		advanceUntilIdle()
+		assertTrue(vm.recoverSeed.value.canProceed)
+
+		vm.onUserInput("")
+		assertEquals(23, vm.recoverSeed.value.enteredWords.size)
+		assertFalse(vm.recoverSeed.value.validSeed)
+		assertFalse(vm.recoverSeed.value.canProceed)
+
+		vm.onUserInput(" ar")
+		advanceUntilIdle()
+		assertEquals(23, vm.recoverSeed.value.enteredWords.size)
+		assertFalse(vm.recoverSeed.value.canProceed)
+	}
+
+	@Test
+	fun uncommittedTypingAfterValid12WordsDisablesProceed() = runTest(testDispatcher) {
+		val vm = makeViewModel()
+		repeat(11) { vm.onAddword("abandon") }
+		vm.onAddword("about")
+		advanceUntilIdle()
+		assertTrue(vm.recoverSeed.value.canProceed)
+
+		vm.onUserInput(" ab")
+		advanceUntilIdle()
+		assertFalse(vm.recoverSeed.value.canProceed)
+
+		vm.onUserInput(" abandon ")
+		advanceUntilIdle()
+		assertEquals(13, vm.recoverSeed.value.enteredWords.size)
+		assertFalse(vm.recoverSeed.value.canProceed)
+	}
+
+	@Test
+	fun staleAsyncValidationCannotMarkModifiedPhraseValid() = runTest(testDispatcher) {
+		val gate12 = CompletableDeferred<Boolean>()
+		val vm = makeViewModel(validate = { phrase ->
+			when (phrase.size) {
+				12 -> gate12.await()
+				else -> false
+			}
+		})
+		repeat(11) { vm.onAddword("abandon") }
+		vm.onAddword("about")
+		vm.onUserInput("")
+		gate12.complete(true)
+		advanceUntilIdle()
+
+		assertEquals(11, vm.recoverSeed.value.enteredWords.size)
+		assertFalse(vm.recoverSeed.value.validSeed)
+		assertFalse(vm.recoverSeed.value.canProceed)
+	}
+
+	@Test
+	fun selectingAnotherWordPreservesValidInProgressEdit() = runTest(testDispatcher) {
+		val vm = makeViewModel()
+		vm.onAddword("ability")
+		vm.onAddword("able")
+		vm.onAddword("about")
+		advanceUntilIdle()
+
+		vm.onSelectWord(0)
+		advanceUntilIdle()
+		vm.onUserInput(" abandon")
+		advanceUntilIdle()
+
+		// Jumping to word 2 commits the valid replacement for word 1.
+		vm.onSelectWord(1)
+		advanceUntilIdle()
+		assertEquals(listOf("abandon", "able", "about"), vm.recoverSeed.value.enteredWords)
+		assertEquals(1, vm.recoverSeed.value.editingIndex)
 	}
 }

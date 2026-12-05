@@ -40,14 +40,29 @@ class KeysetRecoverViewModel internal constructor(
 	fun onSelectWord(index: Int) {
 		val current = _recoverSeed.value
 		if (index !in current.enteredWords.indices) return
-		val word = current.enteredWords[index]
+		// If switching away from an edited slot that already holds a valid
+		// wordlist word, commit that replacement instead of silently dropping it.
+		val prevEdit = current.editingIndex
+		val words = if (prevEdit != null && prevEdit != index && prevEdit in current.enteredWords.indices) {
+			val typed = current.rawUserInput.trim().lowercase()
+			if (typed.isNotEmpty() && typed in current.suggestedWords) {
+				current.enteredWords.toMutableList().apply { set(prevEdit, typed) }
+			} else {
+				current.enteredWords
+			}
+		} else {
+			current.enteredWords
+		}
+		val word = words[index]
 		val newRawInput = KeysetRecoverModel.SPACE_CHARACTER.toString() + word
 		_recoverSeed.update {
 			it.copy(
 				rawUserInput = newRawInput,
+				enteredWords = words,
 				editingIndex = index,
 				suggestedWords = emptyList(),
 				validSeed = false,
+				completingPhrase = null,
 			)
 		}
 		viewModelScope.launch {
@@ -78,6 +93,7 @@ class KeysetRecoverViewModel internal constructor(
 					enteredWords = newDraft,
 					editingIndex = null,
 					validSeed = false,
+					completingPhrase = null,
 				)
 			}
 			updatedDraft?.let { revalidate(it) }
@@ -193,6 +209,7 @@ class KeysetRecoverViewModel internal constructor(
 				editingIndex = null,
 				suggestedWords = emptyList(),
 				validSeed = false,
+				completingPhrase = null,
 			)
 		}
 		committedDraft?.let { revalidate(it) }

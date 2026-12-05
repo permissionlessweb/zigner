@@ -11,6 +11,10 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -36,9 +40,14 @@ fun KeysetRecoverPhraseScreen(
 	onSelectWord: (index: Int) -> Unit = {},
 ) {
 	val scrollState = rememberScrollState()
-	LaunchedEffect(model.enteredWords.size) {
-		withFrameNanos { }
-		scrollState.scrollTo(scrollState.maxValue)
+	var prevWordCount by remember { mutableIntStateOf(model.enteredWords.size) }
+	LaunchedEffect(model.enteredWords.size, model.editingIndex) {
+		val grew = model.enteredWords.size > prevWordCount
+		prevWordCount = model.enteredWords.size
+		if (grew && model.editingIndex == null) {
+			withFrameNanos { }
+			scrollState.scrollTo(scrollState.maxValue)
+		}
 	}
 
 	Column(
