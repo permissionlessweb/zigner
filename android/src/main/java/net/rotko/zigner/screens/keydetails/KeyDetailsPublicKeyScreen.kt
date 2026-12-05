@@ -533,8 +533,11 @@ fun KeyDetailsPublicKeyScreen(
 								color = MaterialTheme.colors.primary,
 								modifier = Modifier
 									.clickable(enabled = !fvkLoading && zcashAccount > 0) {
-										zcashAccount = clampedZcashAccount(zcashAccount, -1)
-										onRequestFvk(zcashAccount.toUInt())
+										val next = clampedZcashAccount(zcashAccount, -1)
+										if (next != zcashAccount) {
+											zcashAccount = next
+											onRequestFvk(next.toUInt())
+										}
 									}
 									.padding(horizontal = 12.dp, vertical = 10.dp)
 							)
@@ -547,8 +550,11 @@ fun KeyDetailsPublicKeyScreen(
 								.clip(RectangleShape)
 								.background(MaterialTheme.colors.pink500)
 								.clickable(enabled = !fvkLoading && zcashAccount < ZCASH_MAX_ACCOUNT) {
-									zcashAccount = clampedZcashAccount(zcashAccount, 1)
-									onRequestFvk(zcashAccount.toUInt())
+									val next = clampedZcashAccount(zcashAccount, 1)
+									if (next != zcashAccount) {
+										zcashAccount = next
+										onRequestFvk(next.toUInt())
+									}
 								}
 								.padding(horizontal = 16.dp, vertical = 10.dp)
 						)
