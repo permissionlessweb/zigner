@@ -97,6 +97,17 @@ private fun isCosmosNetwork(networkLogo: String): Boolean {
 		logo.contains("celestia") || logo.contains("cosmos")
 }
 
+// ZIP-32 hardened account indices are below 2^31.
+private const val ZCASH_MAX_ACCOUNT = 0x7fffffff
+
+/**
+ * Move the Zcash account selector by [delta], clamped to the valid ZIP-32
+ * range [0, 2^31-1]. Keeps the header from ever showing a negative account and
+ * the index handed to derivation a valid, non-wrapping value.
+ */
+internal fun clampedZcashAccount(current: Int, delta: Int): Int =
+	(current.toLong() + delta).coerceIn(0L, ZCASH_MAX_ACCOUNT.toLong()).toInt()
+
 /**
  * Default main screen with list Seeds/root keys
  */
@@ -127,7 +138,7 @@ fun KeyDetailsPublicKeyScreen(
 	val isFvkNetwork = isFvkNetwork(model.networkInfo.networkLogo)
 	val isZcash = model.networkInfo.networkLogo.lowercase().contains("zcash")
 	val isPenumbra = model.networkInfo.networkLogo.lowercase().contains("penumbra")
-	var showFvk by remember { mutableStateOf(true) }
+	var showFvk by remember { mutableStateOf(false) }
 	var showFvkCompatInfo by remember { mutableStateOf(false) }
 	// Zcash diversified address state
 	var diversifierIndex by remember { mutableIntStateOf(0) }
@@ -135,10 +146,24 @@ fun KeyDetailsPublicKeyScreen(
 	var zcashAccount by remember { mutableIntStateOf(0) }
 	var showTransparent by remember { mutableStateOf(false) }
 
-	// Auto-request FVK for Penumbra/Zcash on first load
-	LaunchedEffect(isFvkNetwork) {
-		if (isFvkNetwork && fvkResult == null && !fvkLoading) {
-			onRequestFvk(0u)
+	// Open on Receive: load the receive address for the network (no viewing
+	// key export). Zcash derives the index-0 diversified address and falls
+	// back to the stored unified address until it arrives; Penumbra derives a
+	// fresh receive address. Cosmos uses model.qrData directly.
+	LaunchedEffect(isFvkNetwork, isZcash, isPenumbra) {
+		if (!isFvkNetwork) return@LaunchedEffect
+		when {
+			isZcash -> onRequestZcashDiversifiedAddress(0u)
+			isPenumbra -> onRequestPenumbraFreshReceive()
+		}
+	}
+
+	// Fetch the export data only once the FVK tab is shown, so opening the
+	// screen never prepares an FVK QR. Guarded so tab toggling does not
+	// re-export; account switches request their own FVK from the handler.
+	LaunchedEffect(showFvk) {
+		if (isFvkNetwork && showFvk && fvkResult == null && !fvkLoading) {
+			onRequestFvk(if (isZcash) zcashAccount.toUInt() else 0u)
 		}
 	}
 
@@ -507,9 +532,12 @@ fun KeyDetailsPublicKeyScreen(
 								style = SignerTypeface.LabelM,
 								color = MaterialTheme.colors.primary,
 								modifier = Modifier
-									.clickable(enabled = !fvkLoading) {
-										zcashAccount--
-										onRequestFvk(zcashAccount.toUInt())
+									.clickable(enabled = !fvkLoading && zcashAccount > 0) {
+										val next = clampedZcashAccount(zcashAccount, -1)
+										if (next != zcashAccount) {
+											zcashAccount = next
+											onRequestFvk(next.toUInt())
+										}
 									}
 									.padding(horizontal = 12.dp, vertical = 10.dp)
 							)
@@ -521,9 +549,12 @@ fun KeyDetailsPublicKeyScreen(
 							modifier = Modifier
 								.clip(RectangleShape)
 								.background(MaterialTheme.colors.pink500)
-								.clickable(enabled = !fvkLoading) {
-									zcashAccount++
-									onRequestFvk(zcashAccount.toUInt())
+								.clickable(enabled = !fvkLoading && zcashAccount < ZCASH_MAX_ACCOUNT) {
+									val next = clampedZcashAccount(zcashAccount, 1)
+									if (next != zcashAccount) {
+										zcashAccount = next
+										onRequestFvk(next.toUInt())
+									}
 								}
 								.padding(horizontal = 16.dp, vertical = 10.dp)
 						)
