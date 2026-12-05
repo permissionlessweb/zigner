@@ -3,6 +3,7 @@ package net.rotko.zigner.domain.storage
 import android.annotation.SuppressLint
 import android.content.Context
 import android.security.keystore.UserNotAuthenticatedException
+import net.rotko.zigner.domain.BackupReminder
 import net.rotko.zigner.domain.getDbNameFromContext
 import okhttp3.internal.wait
 import java.io.File
@@ -28,6 +29,7 @@ class DatabaseAssetsInteractor(
 		deleteDir(File(dbName))
 		seedStorage.wipe()
 		cryptedStorage.wipe()
+		BackupReminder.clearAll(context)
 	}
 
 	/**

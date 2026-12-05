@@ -26,6 +26,7 @@ object BackupReminder {
 	@Volatile
 	private var prefs: SharedPreferences? = null
 
+	@Synchronized
 	private fun prefs(context: Context): SharedPreferences =
 		prefs ?: context.applicationContext
 			.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -47,6 +48,15 @@ object BackupReminder {
 		update(context) { it - seedName }
 	}
 
+	/** Drop every pending reminder (called on factory wipe). */
+	@Synchronized
+	fun clearAll(context: Context) {
+		val p = prefs(context)
+		_pending.value = emptySet()
+		p.edit().remove(KEY_PENDING).apply()
+	}
+
+	@Synchronized
 	private fun update(context: Context, change: (Set<String>) -> Set<String>) {
 		val p = prefs(context)
 		val next = change(_pending.value)

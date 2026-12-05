@@ -315,10 +315,14 @@ fun KeySetDetailsScreenSubgraph(
 						KeySetBackupFullOverlayBottomSheet(
 							model = backupModel,
 							getSeedPhraseForBackup = keySetViewModel::getSeedPhrase,
-							onClose = {
-								// the phrase has been shown in a backup: drop the prompt
-								BackupReminder.clear(backupModel.seedName, context)
-								closeAction()
+							onClose = closeAction,
+							onBackupConfirmed = if (backupModel.seedName in backupPending.value) {
+								{
+									BackupReminder.clear(backupModel.seedName, context)
+									closeAction()
+								}
+							} else {
+								null
 							},
 						)
 					}
