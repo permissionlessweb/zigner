@@ -29,7 +29,7 @@ const MODULE: &[u8] = include_bytes!("../../../android/src/main/assets/modules/m
 /// compares bytes. That is the check that ties this asset to its source;
 /// this test only notices the asset changing, so the
 /// `BAKED_MODULE_VERSION` decision below stays a deliberate one.
-const EXPECTED_SHA256: &str = "33441a3fa62e6cc6b258860d7bce0f26c1fc943e419fc59298197df50b82e93e";
+const EXPECTED_SHA256: &str = "e8ed9b667635d240db51823d2fda21d740d1bdcd2772895bff1cafcbd7c326eb";
 
 #[test]
 fn baked_module_is_pinned_to_its_recorded_version() {

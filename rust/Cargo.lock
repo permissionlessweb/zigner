@@ -2578,6 +2578,7 @@ dependencies = [
 [[package]]
 name = "frost-spend"
 version = "0.1.0"
+source = "git+https://github.com/rotkonetworks/zcli.git?rev=fb73a16325bbc026e20e4cd86aabde3b062ad6fa#fb73a16325bbc026e20e4cd86aabde3b062ad6fa"
 dependencies = [
  "blake2b_simd 1.0.3",
  "ed25519-consensus",
@@ -2600,6 +2601,7 @@ dependencies = [
 [[package]]
 name = "frostito"
 version = "0.9.0"
+source = "git+https://github.com/penumbrafi/frostito?rev=c12bc76f7ea5511fa1d270ae5f4c1c1e0bb808d8#c12bc76f7ea5511fa1d270ae5f4c1c1e0bb808d8"
 dependencies = [
  "blake2b_simd 1.0.3",
  "frost-core",
@@ -10587,6 +10589,7 @@ dependencies = [
 [[package]]
 name = "zoda-vss"
 version = "0.1.0"
+source = "git+https://github.com/rotkonetworks/zcli.git?rev=fb73a16325bbc026e20e4cd86aabde3b062ad6fa#fb73a16325bbc026e20e4cd86aabde3b062ad6fa"
 dependencies = [
  "rand_core 0.6.4",
  "sha2 0.10.9",

@@ -232,7 +232,9 @@ impl OrchardSpendingKey {
     #[allow(deprecated)]
     pub fn get_address_at(&self, diversifier_index: u32, mainnet: bool) -> String {
         use orchard::keys::FullViewingKey;
-        use zcash_address::unified::{Address as UnifiedAddress, Encoding, Receiver, Revision, Uitem};
+        use zcash_address::unified::{
+            Address as UnifiedAddress, Encoding, Receiver, Revision, Uitem,
+        };
         use zcash_protocol::consensus::NetworkType as Network;
 
         let sk = self.to_spending_key().expect("valid spending key");

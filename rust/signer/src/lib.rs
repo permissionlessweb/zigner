@@ -5349,7 +5349,9 @@ pub fn decode_ur_zcash_sign_batch(
     let data = take_field(1)?;
     let request_id = take_field(2)?;
     if request_id.is_empty() {
-        return Err(err("zcash-sign-batch: request id must not be empty".to_string()));
+        return Err(err(
+            "zcash-sign-batch: request id must not be empty".to_string()
+        ));
     }
     if data.len().saturating_add(request_id.len()) > KEYSTONE_BATCH_MAX_BYTES {
         return Err(err(format!(
@@ -5420,7 +5422,9 @@ pub fn encode_ur_zcash_batch_sig_result(
         return Err(err("request id must not be empty".to_string()));
     }
     if firmware_version.len() != 3 {
-        return Err(err("firmware version must be [major, minor, build]".to_string()));
+        return Err(err(
+            "firmware version must be [major, minor, build]".to_string()
+        ));
     }
 
     // prelude || ver_len:u8 || version || count:u8 ||
@@ -5429,7 +5433,7 @@ pub fn encode_ur_zcash_batch_sig_result(
     let truncated = || err("module response truncated".to_string());
     let [0x53, 0x04, 0x08, rest @ ..] = module_response else {
         return Err(err(
-            "module did not answer with a compact batch response".to_string(),
+            "module did not answer with a compact batch response".to_string()
         ));
     };
     let (&ver_len, rest) = rest.split_first().ok_or_else(truncated)?;
@@ -5480,7 +5484,11 @@ pub fn encode_ur_zcash_batch_sig_result(
 
     // { 1: data, 2: request-id, 3: firmware version }
     let mut cbor = vec![0xa3];
-    for (key, value) in [(1u32, data.as_slice()), (2, request_id), (3, firmware_version)] {
+    for (key, value) in [
+        (1u32, data.as_slice()),
+        (2, request_id),
+        (3, firmware_version),
+    ] {
         cbor_uint(&mut cbor, key);
         cbor_bytes(&mut cbor, value);
     }
@@ -5628,6 +5636,7 @@ mod zcash_pczt_tests {
             nu6_2: h(1),
             nu6_3: if nu6_3 { h(1) } else { None },
             nu7: None,
+            nu8: None,
         }
     }
 
@@ -5636,6 +5645,14 @@ mod zcash_pczt_tests {
         LocalNetwork {
             nu7: Some(BlockHeight::from_u32(1)),
             ..params(true)
+        }
+    }
+
+    /// As `params_nu7()` with NU8 live too: the builder targets branch NU8.
+    fn params_nu8() -> LocalNetwork {
+        LocalNetwork {
+            nu8: Some(BlockHeight::from_u32(1)),
+            ..params_nu7()
         }
     }
 
@@ -5712,14 +5729,15 @@ mod zcash_pczt_tests {
     }
 
     /// A V5 send spending a note of ZIP 32 `account` (a zafu pocket).
+    /// Targets NU6.3 so `PostNu6_3` Orchard building/proving applies
+    /// (zakura-orchard 7.x retired V2 FixedPostNu6_2 building and proving),
+    /// while still proposing `TxVersion::V5`.
     fn build_v5_fixture_at(account: u32, redact: bool, prove: bool) -> V5Fixture {
-        let net = params(false);
+        let net = params(true);
         let (_sk, fvk) = wallet_keys_at(account);
         let (note, witness, anchor) = wallet_note(&fvk);
 
-        let recipient_sk = orchard::keys::SpendingKey::from_bytes([9u8; 32]).unwrap();
-        let recipient = orchard::keys::FullViewingKey::from(&recipient_sk)
-            .address_at(0u32, orchard::keys::Scope::External);
+        let recipient = fvk.address_at(1u32, orchard::keys::Scope::External);
 
         let make = |sent: u64| {
             let mut b = Builder::new(
@@ -5737,13 +5755,14 @@ mod zcash_pczt_tests {
                 .expect("propose V5");
             b.add_orchard_spend::<zip317::FeeRule>(fvk.clone(), note, witness.clone())
                 .expect("orchard spend");
-            b.add_orchard_output::<zip317::FeeRule>(
+            b.add_orchard_change_output::<zip317::FeeRule>(
+                fvk.clone(),
                 None,
                 recipient,
                 Zatoshis::const_from_u64(sent),
                 MemoBytes::empty(),
             )
-            .expect("orchard output");
+            .expect("orchard change output");
             b
         };
 
@@ -5767,9 +5786,12 @@ mod zcash_pczt_tests {
         // the Prover consumes fields the redaction strips.
         let pczt = if prove {
             pczt::roles::prover::Prover::new(pczt)
-                .create_orchard_proof(&orchard::circuit::ProvingKey::build(
-                    orchard::circuit::OrchardCircuitVersion::FixedPostNu6_2,
-                ))
+                .create_orchard_proof(
+                    &orchard::circuit::ProvingKey::build(
+                        orchard::circuit::OrchardCircuitVersion::PostNu6_3,
+                    )
+                    .expect("PostNu6_3 proving key"),
+                )
                 .expect("orchard prove")
                 .finish()
         } else {
@@ -6170,7 +6192,10 @@ mod zcash_pczt_tests {
     fn keystone_batch_ur(pczts: &[Vec<u8>], request_id: &[u8]) -> Vec<String> {
         use pczt::roles::signer::batch::BatchSignRequest;
         let batch = BatchSignRequest::new(
-            pczts.iter().map(|b| Pczt::parse(b).expect("fixture parses")).collect(),
+            pczts
+                .iter()
+                .map(|b| Pczt::parse(b).expect("fixture parses"))
+                .collect(),
         );
         let data = batch.serialize().expect("batch encodes");
         let mut cbor = vec![0xa2];
@@ -6186,9 +6211,7 @@ mod zcash_pczt_tests {
 
     /// Sign a vizor batch the way the phone does and read the answer back the
     /// way vizor's `decode_zcash_batch_sign_response` does.
-    fn sign_keystone_batch(
-        pczts: &[Vec<u8>],
-    ) -> pczt::roles::signer::batch::BatchSignResponse {
+    fn sign_keystone_batch(pczts: &[Vec<u8>]) -> pczt::roles::signer::batch::BatchSignResponse {
         use pczt::roles::signer::batch::BatchSignResponse;
         const MODULE: &[u8] =
             include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
@@ -6212,8 +6235,9 @@ mod zcash_pczt_tests {
             .iter()
             .all(|p| p.starts_with("ur:zcash-batch-sig-result/")));
 
-        let fields = super::parse_cbor_bytes_map(&super::ur_message(&ur_parts).expect("reassembles"))
-            .expect("answer is a CBOR map");
+        let fields =
+            super::parse_cbor_bytes_map(&super::ur_message(&ur_parts).expect("reassembles"))
+                .expect("answer is a CBOR map");
         let keys: Vec<u8> = fields.iter().map(|(k, _)| *k).collect();
         assert_eq!(keys, [1, 2, 3]);
         assert_eq!(fields[1].1, b"swap-1", "the request id is echoed");
@@ -6264,8 +6288,12 @@ mod zcash_pczt_tests {
         let mut response = vec![0x53, 0x04, 0x08, 1, b'1', 1, 1, b'0', 1, 0, 0];
         response.extend_from_slice(&[0u8; 4]);
         response.extend_from_slice(&[7u8; 64]);
-        assert!(super::encode_ur_zcash_batch_sig_result(&response, b"r", 2, &[0, 14, 0], 0).is_err());
-        assert!(super::encode_ur_zcash_batch_sig_result(&response, b"r", 1, &[0, 14, 0], 0).is_ok());
+        assert!(
+            super::encode_ur_zcash_batch_sig_result(&response, b"r", 2, &[0, 14, 0], 0).is_err()
+        );
+        assert!(
+            super::encode_ur_zcash_batch_sig_result(&response, b"r", 1, &[0, 14, 0], 0).is_ok()
+        );
     }
 
     #[test]
@@ -6276,9 +6304,16 @@ mod zcash_pczt_tests {
         let part = ur::ur::encode(&[0x00], &ur::Type::Custom("zcash-sign-batch"));
         match super::decode_ur_zcash_sign_batch(vec![part]) {
             Err(super::ErrorDisplayed::Str { s }) => {
-                assert!(s.starts_with("zcash-sign-batch:"), "unexpected error: {}", s);
+                assert!(
+                    s.starts_with("zcash-sign-batch:"),
+                    "unexpected error: {}",
+                    s
+                );
             }
-            other => panic!("expected prefixed refusal, got {:?}", other.map(|r| r.count)),
+            other => panic!(
+                "expected prefixed refusal, got {:?}",
+                other.map(|r| r.count)
+            ),
         }
     }
 
@@ -6387,7 +6422,7 @@ mod zcash_pczt_tests {
             .expect("SpendFinalizer — fails if the device did not actually sign");
         let tx = TransactionExtractor::new(finalized)
             .with_orchard(&orchard::circuit::VerifyingKey::build(
-                orchard::circuit::OrchardCircuitVersion::FixedPostNu6_2,
+                orchard::circuit::OrchardCircuitVersion::PostNu6_3,
             ))
             .extract()
             .expect("extract a transaction");
@@ -6803,28 +6838,59 @@ mod zcash_pczt_tests {
         }
     }
 
-    // ── FROST payout verify (frost_multisig::frost_verify_pczt) ────────────
+    #[test]
+    fn nu8_migration_is_visible_and_signed() {
+        use super::zcash_consensus_gate::BRANCH_NU8;
+        let (bytes, fee, migrated, _) = build_v6_migration_on(params_nu8(), false);
+        assert_eq!(
+            *Pczt::parse(&bytes).unwrap().global().consensus_branch_id(),
+            BRANCH_NU8,
+            "builder targeted NU8"
+        );
+
+        let i = inspect_zcash_pczt(bytes.clone()).expect("inspect NU8");
+        assert_eq!(i.fee_zat, fee as i64, "review shows the real network fee");
+        let shown: u64 = i.outputs.iter().map(|o| o.value).sum();
+        assert_eq!(shown, migrated, "migrated value visible for review");
+
+        let signed = Pczt::parse(&sign_zcash_pczt(MNEMONIC, 0, bytes).expect("sign NU8"))
+            .expect("signed NU8 PCZT parses");
+        for (n, a) in signed.orchard().actions().iter().enumerate() {
+            assert!(
+                a.spend().spend_auth_sig().is_some(),
+                "NU8 orchard action {} left unsigned",
+                n
+            );
+        }
+    }
+
+    // -- FROST payout verify (frost_multisig::frost_verify_pczt) ------------
 
     /// The wallet key as the UFVK string zigner stores for a FROST group.
     fn wallet_uview() -> String {
-        use zcash_address::unified::{Encoding, Fvk, Ufvk};
+        use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
         let (_, fvk) = wallet_keys();
-        Ufvk::try_from_items(vec![Fvk::Orchard(fvk.to_bytes())])
-            .expect("ufvk")
-            .encode(&zcash_protocol::consensus::NetworkType::Regtest)
+        Ufvk::try_from_items(
+            Revision::R0,
+            vec![Uitem::Data(Fvk::Orchard(fvk.to_bytes()))],
+        )
+        .expect("ufvk")
+        .encode(&zcash_protocol::consensus::NetworkType::Regtest)
     }
 
-    /// V6 shielded sighash straight from `v6_signature_hash` over the PCZT's
-    /// effects. The verifier's `Signer` picks the digest by tx version; this
-    /// pins it to V6, so a match shows the verifier chose the V6 digest (the
-    /// old one took V5). Same crate on both sides - not a cross-version check.
+    /// V6 shielded sighash straight from `signature_hash` over the PCZT's
+    /// effects. Same crate on both sides - not a cross-version check.
     fn v6_sighash(pczt: &[u8]) -> String {
-        use zcash_primitives::transaction::sighash::SignableInput;
-        use zcash_primitives::transaction::sighash_v6::v6_signature_hash;
+        use zcash_primitives::transaction::sighash::{signature_hash, SignableInput};
         use zcash_primitives::transaction::txid::TxIdDigester;
         let tx = Pczt::parse(pczt).unwrap().into_effects().expect("effects");
+        assert_eq!(tx.version(), TxVersion::V6);
         let parts = tx.digest(TxIdDigester);
-        hex::encode(v6_signature_hash(&tx, &SignableInput::Shielded, &parts).as_bytes())
+        hex::encode(
+            signature_hash(&tx, &SignableInput::Shielded, &parts)
+                .expect("v6 sighash")
+                .as_ref(),
+        )
     }
 
     fn assert_frost_verifies(net: LocalNetwork, what: &str) {
@@ -6869,14 +6935,64 @@ mod zcash_pczt_tests {
     /// fee; only an address of the group's own key is change.
     #[test]
     fn frost_verify_lists_the_payment_and_the_fee() {
-        use zcash_address::unified::{Address, Encoding, Receiver};
-        let fx = build_v5_fixture(true, false);
-        let v = frost_verify_json(&fx.pczt).expect("honest PCZT verifies");
-        assert_eq!(v["total_send_zat"], fx.sent, "{v}");
-        assert_eq!(v["fee_zat"], fx.fee, "{v}");
-        let paid = Address::try_from_items(vec![Receiver::Orchard(fx.recipient_raw)])
-            .unwrap()
-            .encode(&zcash_protocol::consensus::NetworkType::Regtest);
+        use zcash_address::unified::{Address, Encoding, Receiver, Revision, Uitem};
+        let net = params(true);
+        let (_sk, fvk) = wallet_keys();
+        let (note, witness, anchor) = wallet_note(&fvk);
+        let recipient_sk = orchard::keys::SpendingKey::from_bytes([9u8; 32]).unwrap();
+        let recipient = orchard::keys::FullViewingKey::from(&recipient_sk)
+            .address_at(0u32, orchard::keys::Scope::External);
+        let recipient_raw = recipient.to_raw_address_bytes();
+
+        let make = |sent: u64| {
+            let mut b = Builder::new(
+                net,
+                BlockHeight::from_u32(100),
+                BuildConfig::Standard {
+                    sapling_anchor: None,
+                    orchard_anchor: Some(anchor),
+                    ironwood_anchor: Some(orchard::Anchor::empty_tree()),
+                    orchard_padding: BundlePadding::DEFAULT,
+                    ironwood_padding: BundlePadding::DEFAULT,
+                },
+            );
+            b.add_orchard_spend::<zip317::FeeRule>(fvk.clone(), note, witness.clone())
+                .expect("orchard spend");
+            b.add_ironwood_output::<zip317::FeeRule>(
+                None,
+                recipient,
+                Zatoshis::const_from_u64(sent),
+                MemoBytes::empty(),
+            )
+            .expect("ironwood output");
+            b
+        };
+        let fee = u64::from(
+            make(1)
+                .get_fee(&zip317::FeeRule::standard())
+                .expect("estimate fee"),
+        );
+        let sent = NOTE_VALUE - fee;
+        let parts = make(sent)
+            .build_for_pczt(
+                rand010::rand_core::UnwrapErr(rand010::rngs::SysRng),
+                &zip317::FeeRule::standard(),
+            )
+            .expect("build_for_pczt")
+            .pczt_parts;
+        let pczt = Creator::build_from_parts(parts).expect("Creator");
+        let pczt = IoFinalizer::new(pczt).finalize_io().expect("IoFinalizer");
+        let pczt_bytes = redact_for_signer(pczt).serialize().expect("serialize");
+
+        let v = frost_verify_json(&pczt_bytes).expect("honest PCZT verifies");
+        assert_eq!(v["total_send_zat"], sent, "{v}");
+        assert_eq!(v["fee_zat"], fee, "{v}");
+        let paid = Address::try_from_items(
+            Revision::R0,
+            vec![Uitem::Data(Receiver::Orchard(recipient_raw))],
+        )
+        .unwrap()
+        .encode(&zcash_protocol::consensus::NetworkType::Regtest);
         let outputs = v["outputs"].as_array().unwrap();
         let payment = outputs
             .iter()
@@ -6924,5 +7040,10 @@ mod zcash_pczt_tests {
     #[test]
     fn frost_verify_binds_an_nu7_spend() {
         assert_frost_verifies(params_nu7(), "NU7");
+    }
+
+    #[test]
+    fn frost_verify_binds_an_nu8_spend() {
+        assert_frost_verifies(params_nu8(), "NU8");
     }
 }

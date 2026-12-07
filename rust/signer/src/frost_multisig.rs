@@ -254,13 +254,17 @@ pub fn frost_derive_metadata(
         Network::Test
     };
 
-    let ufvk_str = Ufvk::try_from_items(Revision::R0, vec![Uitem::Data(Fvk::Orchard(fvk.to_bytes()))])
-        .map_err(|e| format!("build UFVK: {e}"))?
-        .encode(&network);
+    let ufvk_str = Ufvk::try_from_items(
+        Revision::R0,
+        vec![Uitem::Data(Fvk::Orchard(fvk.to_bytes()))],
+    )
+    .map_err(|e| format!("build UFVK: {e}"))?
+    .encode(&network);
 
-    let addr_str = UnifiedAddress::try_from_items(Revision::R0, vec![Uitem::Data(Receiver::Orchard(raw))])
-        .map_err(|e| format!("build address: {e}"))?
-        .encode(&network);
+    let addr_str =
+        UnifiedAddress::try_from_items(Revision::R0, vec![Uitem::Data(Receiver::Orchard(raw))])
+            .map_err(|e| format!("build address: {e}"))?
+            .encode(&network);
 
     serde_json::to_string(&serde_json::json!({
         "orchard_fvk_uview": ufvk_str,
@@ -380,9 +384,12 @@ fn list_outputs(
         } else {
             out.total_send = out.total_send.saturating_add(amount);
         }
-        let ua = UnifiedAddress::try_from_items(Revision::R0, vec![Uitem::Data(Receiver::Orchard(*raw))])
-            .map(|a| a.encode(&network))
-            .map_err(|e| format!("output {index}: {e}"))?;
+        let ua = UnifiedAddress::try_from_items(
+            Revision::R0,
+            vec![Uitem::Data(Receiver::Orchard(*raw))],
+        )
+        .map(|a| a.encode(&network))
+        .map_err(|e| format!("output {index}: {e}"))?;
         out.outputs.push(serde_json::json!({
             "recipient": ua,
             "amount_zat": amount,
