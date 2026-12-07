@@ -1,0 +1,376 @@
+//! Experimental Bonsai entry points.
+//!
+//! The UDL functions exist in every build. Without the `bonsai-pq` feature
+//! they fail closed and do not link ZPQ-SHA2-160. The three 20-byte seeds
+//! stay inside the crate and are wiped there. Callers pass the BIP-39 seed.
+//!
+//! PQ spend signatures leave the device as a BC-UR fountain, the same
+//! encoder and 1.3× redundancy as a signed Zcash PCZT. The UR type is
+//! `zcash-pq-sig` so a PCZT decoder and the 64-byte batch decoder will not
+//! accept the payload. The payload is a CBOR byte string of bare signatures
+//! concatenated in PQ-input order.
+
+use crate::ErrorDisplayed;
+
+/// Network whose signing context frames a transparent PQ spend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BonsaiZcashNetwork {
+    Main,
+    Test,
+    Regtest,
+}
+
+/// One watch-only PQ input. `digest` is 32 bytes, `public_key` is 40.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BonsaiPqInput {
+    pub pq_input_index: u32,
+    pub digest: Vec<u8>,
+    pub public_key: Vec<u8>,
+}
+
+/// Bare signatures, concatenated in PQ-input order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BonsaiPqSignatures {
+    pub signatures: Vec<u8>,
+    pub count_used: u64,
+    pub budget_warning: bool,
+}
+
+const SIGNATURE_LEN: usize = 7812;
+const MAX_PQ_INPUTS: usize = 40;
+const PQ_SIG_UR: &str = "zcash-pq-sig";
+
+#[cfg(not(feature = "bonsai-pq"))]
+const FEATURE_OFF: &str = "bonsai-pq feature is not compiled in";
+
+#[cfg(not(feature = "bonsai-pq"))]
+fn feature_off() -> ErrorDisplayed {
+    ErrorDisplayed::Str {
+        s: FEATURE_OFF.to_string(),
+    }
+}
+
+pub fn bonsai_pq_available() -> bool {
+    cfg!(feature = "bonsai-pq")
+}
+
+pub fn bonsai_hard_stop() -> u64 {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        bonsai_pq::HARD_STOP
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        1 << 20
+    }
+}
+
+pub fn bonsai_warn_at() -> u64 {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        bonsai_pq::WARN_AT
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        1 << 19
+    }
+}
+
+pub fn bonsai_public_key(seed: &[u8], index: u32) -> Result<Vec<u8>, ErrorDisplayed> {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        bonsai_pq::public_key(seed, index)
+            .map(|pk| pk.to_vec())
+            .map_err(displayed)
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        let _ = (seed, index);
+        Err(feature_off())
+    }
+}
+
+pub fn bonsai_signature_count(counter_dir: &str) -> Result<u64, ErrorDisplayed> {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        bonsai_pq::read_count(std::path::Path::new(counter_dir)).map_err(displayed)
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        let _ = counter_dir;
+        Err(feature_off())
+    }
+}
+
+pub fn bonsai_verify(public_key: &[u8], message: &[u8], context: &[u8], signature: &[u8]) -> bool {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        bonsai_pq::verify(public_key, message, context, signature)
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        let _ = (public_key, message, context, signature);
+        false
+    }
+}
+
+pub fn bonsai_verify_pq_spend(
+    public_key: &[u8],
+    network: BonsaiZcashNetwork,
+    digest: &[u8],
+    signature: &[u8],
+) -> bool {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        bonsai_pq::verify(public_key, digest, network_context(network), signature)
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        let _ = (public_key, network, digest, signature);
+        false
+    }
+}
+
+pub fn bonsai_sign_pq_spends(
+    seed: &[u8],
+    index: u32,
+    network: BonsaiZcashNetwork,
+    inputs: &[BonsaiPqInput],
+    counter_dir: &str,
+    ceiling: u64,
+) -> Result<BonsaiPqSignatures, ErrorDisplayed> {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        let parsed = inputs
+            .iter()
+            .map(parse_pq_input)
+            .collect::<Result<Vec<_>, _>>()?;
+        let signed = bonsai_pq::sign_pq_spends(
+            seed,
+            index,
+            to_network(network),
+            &parsed,
+            std::path::Path::new(counter_dir),
+            ceiling,
+        )
+        .map_err(displayed)?;
+        Ok(BonsaiPqSignatures {
+            signatures: signed.signatures,
+            count_used: signed.count_used,
+            budget_warning: signed.budget_warning,
+        })
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        let _ = (seed, index, network, inputs, counter_dir, ceiling);
+        Err(feature_off())
+    }
+}
+
+/// Fountain-encode bare signatures with the signed-PCZT redundancy.
+pub fn bonsai_pq_signatures_ur(
+    signatures: &[u8],
+    max_fragment_len: u32,
+) -> Result<Vec<String>, ErrorDisplayed> {
+    if signatures.is_empty() || !signatures.len().is_multiple_of(SIGNATURE_LEN) {
+        return Err(ErrorDisplayed::Str {
+            s: "bonsai input: signatures".to_string(),
+        });
+    }
+    if signatures.len() / SIGNATURE_LEN > MAX_PQ_INPUTS {
+        return Err(ErrorDisplayed::Str {
+            s: "bonsai input: pq inputs".to_string(),
+        });
+    }
+    let mut cbor = Vec::with_capacity(signatures.len() + 5);
+    super::cbor_bstr_into(&mut cbor, signatures);
+    if max_fragment_len == 0 || cbor.len() <= max_fragment_len as usize {
+        return Ok(vec![ur::ur::encode(&cbor, &ur::Type::Custom(PQ_SIG_UR))]);
+    }
+    let mut encoder =
+        ur::ur::Encoder::new(&cbor, max_fragment_len as usize, PQ_SIG_UR).map_err(|e| {
+            ErrorDisplayed::Str {
+                s: format!("Failed to create UR encoder: {e:?}"),
+            }
+        })?;
+    let total_parts = (encoder.fragment_count() * 13).div_ceil(10);
+    let mut parts = Vec::with_capacity(total_parts);
+    for _ in 0..total_parts {
+        parts.push(encoder.next_part().map_err(|e| ErrorDisplayed::Str {
+            s: format!("Failed to encode UR part: {e:?}"),
+        })?);
+    }
+    Ok(parts)
+}
+
+#[cfg(feature = "bonsai-pq")]
+fn to_network(network: BonsaiZcashNetwork) -> bonsai_pq::ZcashNetwork {
+    match network {
+        BonsaiZcashNetwork::Main => bonsai_pq::ZcashNetwork::Main,
+        BonsaiZcashNetwork::Test => bonsai_pq::ZcashNetwork::Test,
+        BonsaiZcashNetwork::Regtest => bonsai_pq::ZcashNetwork::Regtest,
+    }
+}
+
+#[cfg(feature = "bonsai-pq")]
+fn network_context(network: BonsaiZcashNetwork) -> &'static [u8] {
+    to_network(network).signing_context()
+}
+
+#[cfg(feature = "bonsai-pq")]
+fn parse_pq_input(input: &BonsaiPqInput) -> Result<bonsai_pq::PqInput, ErrorDisplayed> {
+    Ok(bonsai_pq::PqInput {
+        pq_input_index: input.pq_input_index,
+        digest: copy_array(&input.digest, "digest")?,
+        public_key: copy_array(&input.public_key, "public key")?,
+    })
+}
+
+#[cfg(feature = "bonsai-pq")]
+fn copy_array<const N: usize>(bytes: &[u8], what: &str) -> Result<[u8; N], ErrorDisplayed> {
+    if bytes.len() != N {
+        return Err(ErrorDisplayed::Str {
+            s: format!("bonsai input: {what}"),
+        });
+    }
+    let mut out = [0u8; N];
+    out.copy_from_slice(bytes);
+    Ok(out)
+}
+
+#[cfg(feature = "bonsai-pq")]
+fn displayed(err: bonsai_pq::BonsaiError) -> ErrorDisplayed {
+    ErrorDisplayed::Str { s: err.to_string() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ceilings_stay_readable() {
+        assert_eq!(bonsai_hard_stop(), 1 << 20);
+        assert_eq!(bonsai_warn_at(), 1 << 19);
+    }
+
+    #[cfg(not(feature = "bonsai-pq"))]
+    #[test]
+    fn feature_off_fails_closed() {
+        assert!(!bonsai_pq_available());
+        assert!(!bonsai_verify(&[0; 40], b"m", b"ctx", &[0; 8]));
+        let err = bonsai_public_key(&[0; 64], 0).unwrap_err();
+        match err {
+            ErrorDisplayed::Str { s } => assert_eq!(s, FEATURE_OFF),
+            other => panic!("unexpected {:?}", other),
+        }
+        let err = bonsai_signature_count("/tmp").unwrap_err();
+        match err {
+            ErrorDisplayed::Str { s } => assert_eq!(s, FEATURE_OFF),
+            other => panic!("unexpected {:?}", other),
+        }
+        assert!(!bonsai_verify_pq_spend(
+            &[0; 40],
+            BonsaiZcashNetwork::Main,
+            &[0; 32],
+            &[0; 8]
+        ));
+        let err = bonsai_sign_pq_spends(&[0; 64], 0, BonsaiZcashNetwork::Main, &[], "/tmp", 1)
+            .unwrap_err();
+        match err {
+            ErrorDisplayed::Str { s } => assert_eq!(s, FEATURE_OFF),
+            other => panic!("unexpected {:?}", other),
+        }
+    }
+
+    #[cfg(feature = "bonsai-pq")]
+    #[test]
+    fn feature_on_signs_one_pq_spend() {
+        assert!(bonsai_pq_available());
+        assert_eq!(bonsai_hard_stop(), bonsai_pq::HARD_STOP);
+        assert_eq!(bonsai_warn_at(), bonsai_pq::WARN_AT);
+        let seed = [0x11u8; 64];
+        let pk = bonsai_public_key(&seed, 0).unwrap();
+        assert_eq!(pk.len(), 40);
+        let spend_dir = std::env::temp_dir().join(format!(
+            "bonsai-ffi-spend-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let digest = vec![9u8; 32];
+        let spent = bonsai_sign_pq_spends(
+            &seed,
+            0,
+            BonsaiZcashNetwork::Regtest,
+            &[BonsaiPqInput {
+                pq_input_index: 0,
+                digest: digest.clone(),
+                public_key: pk.clone(),
+            }],
+            spend_dir.to_str().unwrap(),
+            1,
+        )
+        .unwrap();
+        assert_eq!(spent.signatures.len(), SIGNATURE_LEN);
+        assert!(bonsai_verify_pq_spend(
+            &pk,
+            BonsaiZcashNetwork::Regtest,
+            &digest,
+            &spent.signatures
+        ));
+        assert!(!bonsai_verify_pq_spend(
+            &pk,
+            BonsaiZcashNetwork::Main,
+            &digest,
+            &spent.signatures
+        ));
+        assert_eq!(
+            bonsai_signature_count(spend_dir.to_str().unwrap()).unwrap(),
+            1
+        );
+        let _ = std::fs::remove_dir_all(spend_dir);
+    }
+
+    #[test]
+    fn pq_signatures_use_the_pczt_fountain() {
+        #[cfg(feature = "bonsai-pq")]
+        {
+            assert_eq!(SIGNATURE_LEN, bonsai_pq::SIGNATURE_LEN);
+            assert_eq!(MAX_PQ_INPUTS, bonsai_pq::MAX_PQ_INPUTS);
+        }
+        let one = vec![0x11u8; SIGNATURE_LEN];
+        let four = vec![0x22u8; SIGNATURE_LEN * 4];
+        let one_parts = bonsai_pq_signatures_ur(&one, 200).unwrap();
+        let four_parts = bonsai_pq_signatures_ur(&four, 200).unwrap();
+        let one_wide = bonsai_pq_signatures_ur(&one, 500).unwrap();
+        let four_wide = bonsai_pq_signatures_ur(&four, 500).unwrap();
+        assert!(one_parts
+            .iter()
+            .all(|part| part.starts_with("ur:zcash-pq-sig/")));
+        assert_eq!(unwrap_ur(&one_parts), one);
+        assert_eq!(unwrap_ur(&four_parts), four);
+        // 200 and 500 are the animated-QR sizes the Zcash UR path documents.
+        // 1.3× redundancy matches encode_signed_pczt_ur.
+        assert_eq!(
+            (
+                one_parts.len(),
+                four_parts.len(),
+                one_wide.len(),
+                four_wide.len()
+            ),
+            (52, 205, 21, 82)
+        );
+        let forty = vec![0x33u8; SIGNATURE_LEN * MAX_PQ_INPUTS];
+        let forty_parts = bonsai_pq_signatures_ur(&forty, 200).unwrap();
+        assert_eq!(forty_parts.len(), 2032);
+        assert_eq!(unwrap_ur(&forty_parts), forty);
+        assert!(bonsai_pq_signatures_ur(&[], 200).is_err());
+        assert!(bonsai_pq_signatures_ur(&[0; SIGNATURE_LEN - 1], 200).is_err());
+    }
+
+    fn unwrap_ur(parts: &[String]) -> Vec<u8> {
+        let cbor = crate::ur_message(parts).unwrap();
+        crate::parse_cbor_bytes(&cbor).unwrap().0
+    }
+}

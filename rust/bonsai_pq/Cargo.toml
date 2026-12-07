@@ -1,0 +1,42 @@
+[package]
+name = "bonsai_pq"
+version = "0.1.0"
+edition = "2021"
+description = "Experimental Bonsai (ZPQ-SHA2-160) signer for Zigner"
+publish = false
+license = "Apache-2.0"
+
+# Detached from the parent workspace, same as pq_hybrid. The default zigner
+# build does not link this crate. `sha2` 0.10 and `zeroize` 1.8 already
+# resolve in the parent; the exclusion is the off-by-default boundary, not
+# a digest conflict.
+[workspace]
+
+[dependencies]
+hmac = "0.12"
+sha2 = { version = "0.10", default-features = false }
+zeroize = { version = "1.8", default-features = false }
+# crates.io 0.2.0, the release Zakura's transparent verifier links.
+# Checksum 79d4796a80cd85fe8dc4621fd21f827728e1b2853963a39df17b8767211ff517.
+# `src/` matches git rev 995e708; the version bump is the publish.
+# No security proof and no outside review. Do not protect anything of
+# value with it. `std` enables signing. `ring-verifier` stays off.
+zpq-sha2-160 = { version = "=0.2.0", default-features = false, features = ["std"], optional = true }
+
+[dev-dependencies]
+serde_json = "1"
+
+[features]
+default = []
+bonsai-pq = ["dep:zpq-sha2-160"]
+
+[lib]
+name = "bonsai_pq"
+crate-type = ["lib"]
+
+# Keygen and signing are a few hundred thousand hashes.
+[profile.test]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1

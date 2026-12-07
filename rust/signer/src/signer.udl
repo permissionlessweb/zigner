@@ -628,6 +628,24 @@ interface ScreenData {
 
 
 
+enum BonsaiZcashNetwork {
+    "Main",
+    "Test",
+    "Regtest",
+};
+
+dictionary BonsaiPqInput {
+    u32 pq_input_index;
+    sequence<u8> digest;
+    sequence<u8> public_key;
+};
+
+dictionary BonsaiPqSignatures {
+    sequence<u8> signatures;
+    u64 count_used;
+    boolean budget_warning;
+};
+
 namespace signer {
     FooterButton? action_get_name([ByRef] Action action);
 
@@ -753,6 +771,24 @@ namespace signer {
 
     [Throws=ErrorDisplayed]
     MKeysNew keys_by_seed_name([ByRef] string seed_name);
+
+    // Experimental Bonsai. Signing fails closed unless bonsai-pq is compiled in.
+    // PQ spends are the transparent Zcash path.
+    // bonsai_pq_signatures_ur is the signed-PCZT fountain (1.3x) under ur:zcash-pq-sig.
+    // bonsai_verify frames `message` with the caller-supplied `context`.
+    boolean bonsai_pq_available();
+    u64 bonsai_hard_stop();
+    u64 bonsai_warn_at();
+    [Throws=ErrorDisplayed]
+    sequence<u8> bonsai_public_key([ByRef] sequence<u8> seed, u32 index);
+    [Throws=ErrorDisplayed]
+    u64 bonsai_signature_count([ByRef] string counter_dir);
+    boolean bonsai_verify([ByRef] sequence<u8> public_key, [ByRef] sequence<u8> message, [ByRef] sequence<u8> context, [ByRef] sequence<u8> signature);
+    [Throws=ErrorDisplayed]
+    BonsaiPqSignatures bonsai_sign_pq_spends([ByRef] sequence<u8> seed, u32 index, BonsaiZcashNetwork network, [ByRef] sequence<BonsaiPqInput> inputs, [ByRef] string counter_dir, u64 ceiling);
+    boolean bonsai_verify_pq_spend([ByRef] sequence<u8> public_key, BonsaiZcashNetwork network, [ByRef] sequence<u8> digest, [ByRef] sequence<u8> signature);
+    [Throws=ErrorDisplayed]
+    sequence<string> bonsai_pq_signatures_ur([ByRef] sequence<u8> signatures, u32 max_fragment_len);
 
     [Throws=ErrorDisplayed]
     sequence<u8> encode_to_qr([ByRef] sequence<u8> payload, boolean is_danger);

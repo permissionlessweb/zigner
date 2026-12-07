@@ -31,7 +31,10 @@ members = [
 # excluded lets it resolve on its own lockfile and leaves the current build
 # untouched. Merging it back in requires the zcash stack to move off the
 # pre-release digest pin (or an ml-dsa build on the signature v2 line).
-exclude = ["pq_hybrid"]
+# bonsai_pq is excluded the same way (off by default, own lockfile). Its
+# sha2 0.10 and zeroize 1.8 line already resolves here. The exclusion keeps
+# a default build from linking ZPQ-SHA2-160.
+exclude = ["pq_hybrid", "bonsai_pq"]
 
 # Shared crates — single source of truth across zcli/zafu/zigner
 [workspace.dependencies]

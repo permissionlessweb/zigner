@@ -196,12 +196,27 @@ cargo {
 	// Phone ABIs only by default - x86_64 exists solely for emulator work
 	// and its ~30 MiB of split APKs pushed the store APK set past
 	// Accrescent's 128 MiB cap. Opt back in with -PwithEmulatorAbi.
-	targets = project.hasProperty('withEmulatorAbi')
-		? ["arm", "arm64", "x86_64"]
-		: ["arm", "arm64"]
+	// -PbonsaiPq builds the experimental Bonsai PQ signer for the arm64
+	// emulator only. A build that omits the flag is unchanged.
+	def bonsaiPq = project.hasProperty('bonsaiPq')
+	targets = bonsaiPq
+		? ["arm64"]
+		: (project.hasProperty('withEmulatorAbi')
+			? ["arm", "arm64", "x86_64"]
+			: ["arm", "arm64"])
 	apiLevel = 24 //NDK API level, not SDK
 	profile = 'release'
-	extraCargoBuildArguments = ["--locked"]
+	extraCargoBuildArguments = bonsaiPq
+		? ["--locked", "--features", "bonsai-pq"]
+		: ["--locked"]
+}
+
+if (project.hasProperty('bonsaiPq')) {
+	tasks.matching { it.name == 'assembleRelease' || it.name == 'bundleRelease' }.configureEach {
+		doFirst {
+			throw new GradleException("PbonsaiPq is a debug-only experimental build")
+		}
+	}
 }
 
 tasks.matching { it.name.matches(/merge.*JniLibFolders/) }.configureEach {
