@@ -39,6 +39,8 @@ pub const BRANCH_NU6_2: u32 = 0x5437_f330;
 pub const BRANCH_NU6_3: u32 = 0x37a5_165b;
 /// NU7 (ZIP 259). Zebra `network_upgrade.rs` and librustzcash main agree.
 pub const BRANCH_NU7: u32 = 0x7719_0ad9;
+/// NU8 (unscheduled in compiled tables; V5/V6 sends stay valid under NU8).
+pub const BRANCH_NU8: u32 = 0x42e1_3092;
 
 const V5_TX_VERSION: u32 = 5;
 const V5_VERSION_GROUP_ID: u32 = 0x26A7_270A;
@@ -47,6 +49,11 @@ const V5_VERSION_GROUP_ID: u32 = 0x26A7_270A;
 /// rather than assumed, so bumping the crates is what flips it.
 fn nu7_supported_by_build() -> bool {
     zcash_protocol::consensus::BranchId::try_from(BRANCH_NU7).is_ok()
+}
+
+/// Whether the linked zcash stack can parse/sighash an NU8 PCZT.
+fn nu8_supported_by_build() -> bool {
+    zcash_protocol::consensus::BranchId::try_from(BRANCH_NU8).is_ok()
 }
 
 /// Rules that hold on every network. Run by `summarize` (which does not know
@@ -77,6 +84,14 @@ pub fn check_supported(pczt: &Pczt) -> Result<(), Error> {
         BRANCH_NU7 => {
             return Err(Error::Parse(
                 "this is an NU7 transaction and this Zigner build cannot verify NU7 yet \
+                 - update Zigner before signing it"
+                    .into(),
+            ))
+        }
+        BRANCH_NU8 if nu8_supported_by_build() => {}
+        BRANCH_NU8 => {
+            return Err(Error::Parse(
+                "this is an NU8 transaction and this Zigner build cannot verify NU8 yet \
                  - update Zigner before signing it"
                     .into(),
             ))

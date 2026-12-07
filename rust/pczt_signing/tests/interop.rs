@@ -58,7 +58,8 @@ fn wallet_produces_device_signs_wallet_extracts() {
     // Orchard recipient (external party).
     let orchard_sk = orchard::keys::SpendingKey::from_bytes([9u8; 32]).unwrap();
     let recipient = orchard::keys::FullViewingKey::from(&orchard_sk)
-        .address_at(0u32, orchard::keys::Scope::External);
+        .to_ivk(orchard::keys::Scope::External)
+        .address_at(0u32);
 
     // ── wallet side: build ──
     // Target height sits in the NU6.2 window (mainnet NU6.2 = 3_364_600,
@@ -107,9 +108,12 @@ fn wallet_produces_device_signs_wallet_extracts() {
     let pczt = Creator::build_from_parts(parts).expect("Creator");
     let pczt = IoFinalizer::new(pczt).finalize_io().expect("IoFinalizer");
     let pczt = Prover::new(pczt)
-        .create_orchard_proof(&orchard::circuit::ProvingKey::build(
-            orchard::circuit::OrchardCircuitVersion::FixedPostNu6_2,
-        ))
+        .create_orchard_proof(
+            &orchard::circuit::ProvingKey::build(
+                orchard::circuit::OrchardCircuitVersion::FixedPostNu6_2,
+            )
+            .expect("post-NU6.2 proving key"),
+        )
         .expect("orchard prove")
         .finish();
 

@@ -236,7 +236,9 @@ pub fn frost_derive_metadata(
     use frost_spend::frost_keys::PublicKeyPackage;
     use frost_spend::keys::{derive_address as fs_derive_address, derive_fvk_from_sk};
     use frost_spend::orchestrate::from_hex;
-    use zcash_address::unified::{Address as UnifiedAddress, Encoding, Fvk, Receiver, Ufvk};
+    use zcash_address::unified::{
+        Address as UnifiedAddress, Encoding, Fvk, Receiver, Revision, Ufvk, Uitem,
+    };
     use zcash_protocol::consensus::NetworkType as Network;
 
     let sk = parse_32(sk_hex, "fvk sk")?;
@@ -252,11 +254,11 @@ pub fn frost_derive_metadata(
         Network::Test
     };
 
-    let ufvk_str = Ufvk::try_from_items(vec![Fvk::Orchard(fvk.to_bytes())])
+    let ufvk_str = Ufvk::try_from_items(Revision::R0, vec![Uitem::Data(Fvk::Orchard(fvk.to_bytes()))])
         .map_err(|e| format!("build UFVK: {e}"))?
         .encode(&network);
 
-    let addr_str = UnifiedAddress::try_from_items(vec![Receiver::Orchard(raw)])
+    let addr_str = UnifiedAddress::try_from_items(Revision::R0, vec![Uitem::Data(Receiver::Orchard(raw))])
         .map_err(|e| format!("build address: {e}"))?
         .encode(&network);
 
@@ -306,7 +308,7 @@ pub fn frost_verify_pczt(
     let sighash_match = recomputed.eq_ignore_ascii_case(claimed_sighash_hex.trim());
 
     // group orchard FVK from the stored UFVK string (uview1…)
-    let (network, ufvk) =
+    let (network, _revision, ufvk) =
         Ufvk::decode(orchard_fvk_uview.trim()).map_err(|e| format!("ufvk decode: {e}"))?;
     let fvk_bytes = ufvk
         .items()
@@ -360,7 +362,7 @@ fn list_outputs(
     network: zcash_protocol::consensus::NetworkType,
     out: &mut Recovered,
 ) -> Result<(), String> {
-    use zcash_address::unified::{Address as UnifiedAddress, Encoding, Receiver};
+    use zcash_address::unified::{Address as UnifiedAddress, Encoding, Receiver, Revision, Uitem};
 
     for (index, action) in bundle.actions().iter().enumerate() {
         let output = action.output();
@@ -378,7 +380,7 @@ fn list_outputs(
         } else {
             out.total_send = out.total_send.saturating_add(amount);
         }
-        let ua = UnifiedAddress::try_from_items(vec![Receiver::Orchard(*raw)])
+        let ua = UnifiedAddress::try_from_items(Revision::R0, vec![Uitem::Data(Receiver::Orchard(*raw))])
             .map(|a| a.encode(&network))
             .map_err(|e| format!("output {index}: {e}"))?;
         out.outputs.push(serde_json::json!({
