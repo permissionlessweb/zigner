@@ -24,13 +24,13 @@ sha2 = "0.10"
 # NU7 ungated, so this path and the FROST verifier sign and verify NU7 PCZTs.
 # Note: requires transparent feature due to the signer role referencing
 # transparent types.
-pczt = { package = "zakura-pczt", version = "=0.1.0-rc4", default-features = false, features = ["signer", "orchard", "transparent"] }
-zcash_transparent = { package = "zakura-transparent", version = "=2.2.0", default-features = false, features = ["transparent-inputs"] }
+pczt = { package = "zakura-pczt", version = "=0.2.0-alpha.1", default-features = false, features = ["signer", "orchard", "transparent"] }
+zcash_transparent = { package = "zakura-transparent", version = "=7.0.0-alpha.2", default-features = false, features = ["transparent-inputs"] }
 # Orchard for SpendAuthorizingKey and FROST output recovery - same as pczt
-orchard = { package = "zakura-orchard", version = "=2.2.0", default-features = false }
+orchard = { package = "zakura-orchard", version = "=7.0.0-alpha.2", default-features = false }
 # Address encoding for PCZT recipient display
-zcash_address = { package = "zakura-address", version = "=2.2.0", default-features = false }
-zcash_protocol = { package = "zakura-protocol", version = "=2.2.0", default-features = false }
+zcash_address = { package = "zakura-address", version = "=7.0.0-alpha.2", default-features = false }
+zcash_protocol = { package = "zakura-protocol", version = "=7.0.0-alpha.2", default-features = false }
 # Auth identity derivation (HMAC-SHA512 KDF) and backup encryption
 hmac = "0.12"
 hkdf = "0.12"
@@ -91,15 +91,15 @@ log = "0.4.21"
 # `cargo build`, so none of this reaches the Android artifact.
 [dev-dependencies]
 # Builder for the test PCZTs.
-zcash_primitives = { package = "zakura-primitives", version = "=2.2.0", default-features = false, features = ["transparent-inputs"] }
+zcash_primitives = { package = "zakura-primitives", version = "=7.0.0-alpha.2", default-features = false, features = ["transparent-inputs"] }
 # Cross-library check: signatures this crate makes with sp_core must verify in
 # the kernel verifier, which uses dalek's strict equation.
 ed25519-dalek = "2"
-pczt = { package = "zakura-pczt", version = "=0.1.0-rc4", default-features = false, features = ["signer", "orchard", "transparent", "io-finalizer", "zcp-builder", "prover", "spend-finalizer", "tx-extractor"] }
-zcash_protocol = { package = "zakura-protocol", version = "=2.2.0", default-features = false, features = ["local-consensus"] }
+pczt = { package = "zakura-pczt", version = "=0.2.0-alpha.1", default-features = false, features = ["signer", "orchard", "transparent", "io-finalizer", "zcp-builder", "prover", "spend-finalizer", "tx-extractor"] }
+zcash_protocol = { package = "zakura-protocol", version = "=7.0.0-alpha.2", default-features = false, features = ["local-consensus"] }
 # Halo2 proving/verifying keys, so the round-trip test can finalize + extract a
 # real V5 transaction from what the shipped signer produced.
-orchard = { package = "zakura-orchard", version = "=2.2.0", default-features = false, features = ["circuit", "multicore"] }
+orchard = { package = "zakura-orchard", version = "=7.0.0-alpha.2", default-features = false, features = ["circuit", "multicore"] }
 
 
 [build-dependencies]

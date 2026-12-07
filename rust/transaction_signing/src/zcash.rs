@@ -232,13 +232,17 @@ impl OrchardSpendingKey {
     #[allow(deprecated)]
     pub fn get_address_at(&self, diversifier_index: u32, mainnet: bool) -> String {
         use orchard::keys::FullViewingKey;
-        use zcash_address::unified::{Address as UnifiedAddress, Encoding, Receiver};
+        use zcash_address::unified::{
+            Address as UnifiedAddress, Encoding, Receiver, Revision, Uitem,
+        };
         use zcash_protocol::consensus::NetworkType as Network;
 
         let sk = self.to_spending_key().expect("valid spending key");
         let fvk = FullViewingKey::from(&sk);
 
-        let address = fvk.address_at(diversifier_index, orchard::keys::Scope::External);
+        let address = fvk
+            .to_ivk(orchard::keys::Scope::External)
+            .address_at(diversifier_index);
 
         // Build unified address with just Orchard receiver
         let orchard_receiver = Receiver::Orchard(address.to_raw_address_bytes());
@@ -248,7 +252,7 @@ impl OrchardSpendingKey {
             Network::Test
         };
 
-        UnifiedAddress::try_from_items(vec![orchard_receiver])
+        UnifiedAddress::try_from_items(Revision::R0, vec![Uitem::Data(orchard_receiver)])
             .expect("valid receivers")
             .encode(&network)
     }
@@ -259,7 +263,7 @@ impl OrchardSpendingKey {
     #[allow(deprecated)]
     pub fn get_ufvk(&self, mainnet: bool) -> String {
         use orchard::keys::FullViewingKey;
-        use zcash_address::unified::{Encoding, Fvk, Ufvk};
+        use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
         use zcash_protocol::consensus::NetworkType as Network;
 
         let sk = self.to_spending_key().expect("valid spending key");
@@ -272,7 +276,7 @@ impl OrchardSpendingKey {
             Network::Test
         };
 
-        Ufvk::try_from_items(vec![orchard_fvk])
+        Ufvk::try_from_items(Revision::R0, vec![Uitem::Data(orchard_fvk)])
             .expect("valid fvk items")
             .encode(&network)
     }
@@ -287,7 +291,7 @@ impl OrchardSpendingKey {
         mainnet: bool,
     ) -> Result<String> {
         use orchard::keys::FullViewingKey;
-        use zcash_address::unified::{Encoding, Fvk, Ufvk};
+        use zcash_address::unified::{Encoding, Fvk, Revision, Ufvk, Uitem};
         use zcash_protocol::consensus::NetworkType as Network;
 
         let seed = db_handling::zcash::bip39_seed(seed_phrase)
@@ -337,8 +341,11 @@ impl OrchardSpendingKey {
             Network::Test
         };
 
-        let ufvk = Ufvk::try_from_items(vec![orchard_fvk, transparent_fvk])
-            .map_err(|e| Error::ZcashKeyDerivation(format!("failed to build UFVK: {e}")))?;
+        let ufvk = Ufvk::try_from_items(
+            Revision::R0,
+            vec![Uitem::Data(orchard_fvk), Uitem::Data(transparent_fvk)],
+        )
+        .map_err(|e| Error::ZcashKeyDerivation(format!("failed to build UFVK: {e}")))?;
 
         Ok(ufvk.encode(&network))
     }

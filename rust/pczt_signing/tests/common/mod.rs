@@ -144,6 +144,7 @@ fn nu63_params() -> LocalNetwork {
         nu6_2: h(1),
         nu6_3: h(1),
         nu7: None,
+        nu8: None,
     }
 }
 
@@ -179,11 +180,11 @@ pub fn build_redacted_v5_send() -> V6Fixture {
         .find_map(|b| orchard::note::RandomSeed::from_bytes([b; 32], &rho).into_option())
         .expect("test rseed");
     let note: orchard::Note = Option::from(orchard::Note::from_parts(
-        fvk.address_at(0u32, orchard::keys::Scope::External),
+        fvk.to_ivk(orchard::keys::Scope::External).address_at(0u32),
         orchard::value::NoteValue::from_raw(note_value),
         rho,
         rseed,
-        orchard::note::NoteVersion::V2,
+        orchard::note::NoteVersion::V3,
     ))
     .expect("test note");
 
@@ -196,51 +197,46 @@ pub fn build_redacted_v5_send() -> V6Fixture {
     // An external orchard recipient (not the wallet's own address).
     let recipient_sk = orchard::keys::SpendingKey::from_bytes([9u8; 32]).unwrap();
     let recipient = orchard::keys::FullViewingKey::from(&recipient_sk)
-        .address_at(0u32, orchard::keys::Scope::External);
+        .to_ivk(orchard::keys::Scope::External)
+        .address_at(0u32);
 
-    let make_builder = |sent: u64| {
-        let mut builder = Builder::new(
-            params,
-            target_height,
-            BuildConfig::Standard {
-                sapling_anchor: None,
-                orchard_anchor: Some(orchard_anchor),
-                // V5: no ironwood bundle.
-                ironwood_anchor: None,
-                orchard_padding: BundlePadding::DEFAULT,
-                ironwood_padding: BundlePadding::DEFAULT,
-            },
-        );
-        builder
-            .propose_version::<zip317::FeeRule>(TxVersion::V5)
-            .expect("propose V5");
-        builder
-            .add_orchard_spend::<zip317::FeeRule>(fvk.clone(), note, witness.clone())
-            .expect("add orchard spend");
-        builder
-            .add_orchard_output::<zip317::FeeRule>(
-                None,
-                recipient,
-                Zatoshis::const_from_u64(sent),
-                MemoBytes::empty(),
-            )
-            .expect("add orchard output");
-        builder
+    // Build the V5/NU6.2 orchard bundle directly: zakura-primitives 7.x
+    // retired pre-NU6.3 orchard creation from `Builder::new`, while the signer
+    // still verifies and signs existing V5 PCZTs via `Creator::build_from_parts`.
+    let fee = 10_000u64;
+    let sent = note_value - fee;
+    let mut ob = orchard::builder::Builder::new(
+        orchard::builder::BundleType::DEFAULT,
+        orchard::bundle::BundleVersion::ironwood_v3(),
+        orchard::bundle::Flags::ENABLED,
+        orchard::Anchor::from(orchard_anchor),
+    )
+    .expect("orchard builder");
+    ob.add_spend(fvk.clone(), note, witness.clone())
+        .expect("add orchard spend");
+    ob.add_output(
+        None,
+        recipient,
+        orchard::value::NoteValue::from_raw(sent),
+        [0u8; 512],
+    )
+    .expect("add orchard output");
+    let (bundle, _) = ob.build_for_pczt(test_rng()).expect("build_for_pczt");
+
+    let parts = PcztParts {
+        params,
+        version: TxVersion::V5,
+        consensus_branch_id: zcash_protocol::consensus::BranchId::Nu6_2,
+        lock_time: 0,
+        expiry_height: target_height + 40,
+        transparent: None,
+        pq_transparent: None,
+        sapling: None,
+        orchard: Some(bundle),
+        ironwood: None,
     };
 
-    let fee = u64::from(
-        make_builder(1)
-            .get_fee(&zip317::FeeRule::standard())
-            .expect("estimate fee"),
-    );
-    let sent = note_value - fee;
-
-    let build_result = make_builder(sent)
-        .build_for_pczt(test_rng(), &zip317::FeeRule::standard())
-        .expect("build_for_pczt");
-    assert_eq!(build_result.pczt_parts.version, TxVersion::V5);
-
-    let pczt = Creator::build_from_parts(build_result.pczt_parts).expect("Creator");
+    let pczt = Creator::build_from_parts(parts).expect("Creator");
     let pczt = IoFinalizer::new(pczt).finalize_io().expect("IoFinalizer");
 
     let full_pczt = pczt.clone().serialize().expect("serialize full PCZT");
@@ -292,6 +288,21 @@ fn nu7_params() -> LocalNetwork {
     }
 }
 
+pub fn build_redacted_nu8_migration() -> V6Fixture {
+    build_redacted_v6_migration_with(nu8_params(), false)
+}
+
+pub fn build_redacted_nu8_migration_mainnet_keys() -> V6Fixture {
+    build_redacted_v6_migration_with(nu8_params(), true)
+}
+
+fn nu8_params() -> LocalNetwork {
+    LocalNetwork {
+        nu8: Some(BlockHeight::from_u32(1)),
+        ..nu7_params()
+    }
+}
+
 fn build_redacted_v6_migration_with(params: LocalNetwork, mainnet_keys: bool) -> V6Fixture {
     let target_height = BlockHeight::from_u32(100);
 
@@ -316,7 +327,7 @@ fn build_redacted_v6_migration_with(params: LocalNetwork, mainnet_keys: bool) ->
         .find_map(|b| orchard::note::RandomSeed::from_bytes([b; 32], &rho).into_option())
         .expect("test rseed");
     let note: orchard::Note = Option::from(orchard::Note::from_parts(
-        fvk.address_at(0u32, orchard::keys::Scope::External),
+        fvk.to_ivk(orchard::keys::Scope::External).address_at(0u32),
         orchard::value::NoteValue::from_raw(note_value),
         rho,
         rseed,
@@ -332,7 +343,7 @@ fn build_redacted_v6_migration_with(params: LocalNetwork, mainnet_keys: bool) ->
 
     // Migration destination: the wallet's own internal address in the Ironwood
     // pool (V3 note plaintexts).
-    let recipient = fvk.address_at(0u32, orchard::keys::Scope::Internal);
+    let recipient = fvk.to_ivk(orchard::keys::Scope::Internal).address_at(0u32);
     let ironwood_recipient = recipient.to_raw_address_bytes();
     let internal_ovk = Some(fvk.to_ovk(orchard::keys::Scope::Internal));
 
@@ -535,7 +546,7 @@ pub fn build_redacted_delegation() -> DelegationFixture {
     // `governance::compute_rho_binding`; a fixed test rho is fine here since
     // this fixture only needs to exercise the PCZT *shape*, not the voting
     // circuit.
-    let sender = fvk.address_at(0u32, Scope::External);
+    let sender = fvk.to_ivk(Scope::External).address_at(0u32);
     let rho = Rho::from_bytes(&[7u8; 32]).unwrap();
     let rseed = (0u8..=255)
         .find_map(|b| RandomSeed::from_bytes([b; 32], &rho).into_option())
@@ -555,7 +566,9 @@ pub fn build_redacted_delegation() -> DelegationFixture {
 
     // Voting hotkey: an external address distinct from the voter's own.
     let hotkey_sk = SpendingKey::from_bytes([42u8; 32]).unwrap();
-    let hotkey_addr = FullViewingKey::from(&hotkey_sk).address_at(0u32, Scope::External);
+    let hotkey_addr = FullViewingKey::from(&hotkey_sk)
+        .to_ivk(Scope::External)
+        .address_at(0u32);
     let hotkey_recipient = hotkey_addr.to_raw_address_bytes();
 
     let ovk = fvk.to_ovk(Scope::External);
@@ -593,6 +606,7 @@ pub fn build_redacted_delegation() -> DelegationFixture {
         lock_time: 0,
         expiry_height: BlockHeight::from_u32(0),
         transparent: None,
+        pq_transparent: None,
         sapling: None,
         orchard: None,
         ironwood: Some(bundle),

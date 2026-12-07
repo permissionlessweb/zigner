@@ -35,8 +35,8 @@ exclude = ["pq_hybrid"]
 
 # Shared crates — single source of truth across zcli/zafu/zigner
 [workspace.dependencies]
-frost-spend = { git = "https://github.com/rotkonetworks/zcli.git", rev = "bd9c63e" }
-zoda-vss = { git = "https://github.com/rotkonetworks/zcli.git", rev = "bd9c63e" }
+frost-spend = { git = "https://github.com/rotkonetworks/zcli.git", rev = "fb73a16325bbc026e20e4cd86aabde3b062ad6fa" }
+zoda-vss = { git = "https://github.com/rotkonetworks/zcli.git", rev = "fb73a16325bbc026e20e4cd86aabde3b062ad6fa" }
 
 [profile.release]
 # Integer overflow panics instead of wrapping silently.

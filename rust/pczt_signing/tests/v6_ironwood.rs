@@ -187,7 +187,8 @@ fn tampered_output_recipient_is_rejected() {
 
     let decoy_sk = orchard::keys::SpendingKey::from_bytes([11u8; 32]).unwrap();
     let decoy = orchard::keys::FullViewingKey::from(&decoy_sk)
-        .address_at(0u32, orchard::keys::Scope::External)
+        .to_ivk(orchard::keys::Scope::External)
+        .address_at(0u32)
         .to_raw_address_bytes();
     assert_ne!(decoy, fx.ironwood_recipient);
 
@@ -258,7 +259,8 @@ fn stripped_output_rseed_does_not_disable_the_display_gate() {
 
     let decoy_sk = orchard::keys::SpendingKey::from_bytes([11u8; 32]).unwrap();
     let decoy = orchard::keys::FullViewingKey::from(&decoy_sk)
-        .address_at(0u32, orchard::keys::Scope::External)
+        .to_ivk(orchard::keys::Scope::External)
+        .address_at(0u32)
         .to_raw_address_bytes();
     let (tampered, n) = patch_all(&tampered, &fx.ironwood_recipient, &decoy);
     assert!(n > 0, "output recipient not found in the wire bytes");

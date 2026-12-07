@@ -14,6 +14,7 @@
 
 use crate::ErrorDisplayed;
 use pczt::Pczt;
+use std::convert::TryFrom;
 
 pub const BRANCH_NU5: u32 = 0xc2d6_d0b4;
 pub const BRANCH_NU6: u32 = 0xc8e7_1055;
@@ -21,6 +22,7 @@ pub const BRANCH_NU6_1: u32 = 0x4dec_4df0;
 pub const BRANCH_NU6_2: u32 = 0x5437_f330;
 pub const BRANCH_NU6_3: u32 = 0x37a5_165b;
 pub const BRANCH_NU7: u32 = 0x7719_0ad9;
+pub const BRANCH_NU8: u32 = 0x42e1_3092;
 
 const V5_TX_VERSION: u32 = 5;
 const V5_VERSION_GROUP_ID: u32 = 0x26A7_270A;
@@ -53,6 +55,13 @@ pub fn check_supported(pczt: &Pczt) -> Result<(), ErrorDisplayed> {
             )))
         }
         BRANCH_NU6_3 | BRANCH_NU7 => {}
+        BRANCH_NU8 if zcash_protocol::consensus::BranchId::try_from(BRANCH_NU8).is_ok() => {}
+        BRANCH_NU8 => {
+            return Err(refuse(
+                "This is an NU8 transaction and this Zigner build cannot verify NU8 yet \
+                 - update Zigner before signing it",
+            ))
+        }
         other => {
             return Err(refuse(format!(
                 "Unsupported consensus branch {other:#010x} - refusing to display or sign it"
