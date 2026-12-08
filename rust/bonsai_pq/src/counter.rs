@@ -2,8 +2,19 @@
 //!
 //! Bonsai does not count. The signer does. The next count is fsynced
 //! before a signature is returned, so a crash burns that count instead of
-//! reusing it. The file is little-endian `u64`: how many signatures have
-//! already been reserved. A missing file means zero.
+//! reusing it. The file is 16 bytes: a little-endian `u64` of how many
+//! signatures have already been reserved, then the bitwise complement of
+//! that integer. Any other contents are a lost counter. A stat error is
+//! not zero. One process locks `reserve` and `restore_count` together.
+//! Two processes can still race.
+//!
+//! No directory means this key has not signed here: the count is zero.
+//! A directory with no count file is a lost counter. That is not zero.
+//! [`restore_count`] is the only way to sign again, and it never lowers
+//! the stored count. Deleting the directory entirely looks like a new
+//! key. A seed restore has to call [`restore_count`] with the last
+//! reserved count before the next signature. A crash after the directory
+//! is created and before the count file is renamed is the same loss.
 
 use crate::BonsaiError;
 
@@ -50,34 +61,78 @@ mod file {
     #[cfg(unix)]
     use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 
+    use std::sync::Mutex;
+
     use super::{plan, Reservation};
     use crate::BonsaiError;
 
-    pub fn read_count(dir: &Path) -> Result<u64, BonsaiError> {
-        let path = dir.join("count");
-        if !path.exists() {
-            return Ok(0);
+    /// One process. Two overlapping reserves must not both keep the same count.
+    /// A poisoned lock fails closed. Two processes are still a race.
+    static GATE: Mutex<()> = Mutex::new(());
+
+    fn decode_count(bytes: &[u8]) -> Result<u64, BonsaiError> {
+        if bytes.len() != 16 {
+            return Err(BonsaiError::CounterLost);
         }
-        let bytes = fs::read(path)?;
-        if bytes.len() != 8 {
-            return Err(BonsaiError::Io(std::io::Error::other("count file length")));
+        let mut lo = [0u8; 8];
+        let mut hi = [0u8; 8];
+        lo.copy_from_slice(&bytes[..8]);
+        hi.copy_from_slice(&bytes[8..]);
+        let count = u64::from_le_bytes(lo);
+        if u64::from_le_bytes(hi) != !count {
+            return Err(BonsaiError::CounterLost);
         }
-        let mut buf = [0u8; 8];
-        buf.copy_from_slice(&bytes);
-        Ok(u64::from_le_bytes(buf))
+        Ok(count)
     }
 
-    /// Persist `issued + 1` before the caller signs. A bad ceiling or a
-    /// count already at the ceiling leaves the directory untouched.
+    fn encode_count(count: u64) -> [u8; 16] {
+        let mut out = [0u8; 16];
+        out[..8].copy_from_slice(&count.to_le_bytes());
+        out[8..].copy_from_slice(&(!count).to_le_bytes());
+        out
+    }
+
+    pub fn read_count(dir: &Path) -> Result<u64, BonsaiError> {
+        match fs::metadata(dir) {
+            Ok(meta) if meta.is_dir() => {}
+            Ok(_) => return Err(BonsaiError::CounterLost),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+            Err(err) => return Err(err.into()),
+        }
+        match fs::read(dir.join("count")) {
+            Ok(bytes) => decode_count(&bytes),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Err(BonsaiError::CounterLost),
+            Err(err) => Err(err.into()),
+        }
+    }
+
+    /// Persist `issued + 1` before the caller signs. A bad ceiling, a lost
+    /// count, or a count already at the ceiling leaves the directory untouched.
     pub fn reserve(dir: &Path, ceiling: u64) -> Result<Reservation, BonsaiError> {
-        let issued = if dir.join("count").exists() {
-            read_count(dir)?
-        } else {
-            0
-        };
+        let _hold = GATE.lock().map_err(|_| BonsaiError::Fault)?;
+        let issued = read_count(dir)?;
         let reservation = plan(issued, ceiling)?;
         write_count(dir, reservation.next)?;
         Ok(reservation)
+    }
+
+    /// Raise the reserved count to `floor` when `floor` is higher.
+    /// A missing directory or a lost count file takes `floor` as the
+    /// attested number of signatures already reserved. A valid stored
+    /// value never goes down.
+    pub fn restore_count(dir: &Path, floor: u64) -> Result<u64, BonsaiError> {
+        let _hold = GATE.lock().map_err(|_| BonsaiError::Fault)?;
+        let stored = match read_count(dir) {
+            Ok(count) => Some(count),
+            Err(BonsaiError::CounterLost) => None,
+            Err(err) => return Err(err),
+        };
+        let next = stored.unwrap_or(floor).max(floor);
+        if stored == Some(next) {
+            return Ok(next);
+        }
+        write_count(dir, next)?;
+        Ok(next)
     }
 
     fn write_count(dir: &Path, next: u64) -> Result<(), BonsaiError> {
@@ -101,31 +156,35 @@ mod file {
             #[cfg(unix)]
             opts.mode(0o600);
             let mut file = opts.open(&tmp)?;
-            file.write_all(&next.to_le_bytes())?;
+            file.write_all(&encode_count(next))?;
             file.sync_all()?;
         }
         fs::rename(&tmp, &path)?;
         File::open(dir)?.sync_all()?;
+        #[cfg(unix)]
+        if let Some(parent) = dir.parent() {
+            if !parent.as_os_str().is_empty() {
+                File::open(parent)?.sync_all()?;
+            }
+        }
         Ok(())
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use file::{read_count, reserve};
+pub use file::{read_count, reserve, restore_count};
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests {
     use super::*;
     use std::fs;
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn scratch() -> PathBuf {
-        let n = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("bonsai-pq-count-{n}"));
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static N: AtomicU64 = AtomicU64::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("bonsai-pq-count-{}-{n}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         dir
     }
@@ -155,6 +214,75 @@ mod tests {
         let err = reserve(&dir, 1).unwrap_err();
         assert!(matches!(err, BonsaiError::Budget));
         assert_eq!(read_count(&dir).unwrap(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_directory_without_a_count_file_is_not_zero() {
+        let dir = scratch();
+        fs::create_dir(&dir).unwrap();
+        assert!(matches!(
+            read_count(&dir).unwrap_err(),
+            BonsaiError::CounterLost
+        ));
+        assert!(matches!(
+            reserve(&dir, 1).unwrap_err(),
+            BonsaiError::CounterLost
+        ));
+        assert!(!dir.join("count").exists());
+        assert_eq!(restore_count(&dir, 4).unwrap(), 4);
+        assert_eq!(read_count(&dir).unwrap(), 4);
+        assert_eq!(restore_count(&dir, 2).unwrap(), 4);
+        assert_eq!(read_count(&dir).unwrap(), 4);
+        assert_eq!(restore_count(&dir, 9).unwrap(), 9);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_path_that_is_not_a_directory_is_not_zero() {
+        let path = scratch();
+        fs::write(&path, b"x").unwrap();
+        assert!(matches!(
+            read_count(&path).unwrap_err(),
+            BonsaiError::CounterLost
+        ));
+        assert!(matches!(
+            reserve(&path, 1).unwrap_err(),
+            BonsaiError::CounterLost
+        ));
+        assert_eq!(fs::read(&path).unwrap(), b"x");
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_flipped_bit_is_a_lost_counter() {
+        let dir = scratch();
+        reserve(&dir, HARD_STOP).unwrap();
+        let path = dir.join("count");
+        let mut bytes = fs::read(&path).unwrap();
+        bytes[0] ^= 1;
+        fs::write(&path, &bytes).unwrap();
+        assert!(matches!(
+            read_count(&dir).unwrap_err(),
+            BonsaiError::CounterLost
+        ));
+        assert!(matches!(
+            reserve(&dir, HARD_STOP).unwrap_err(),
+            BonsaiError::CounterLost
+        ));
+        assert_eq!(restore_count(&dir, 6).unwrap(), 6);
+        assert_eq!(read_count(&dir).unwrap(), 6);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn deleting_the_directory_looks_like_a_new_key() {
+        let dir = scratch();
+        assert_eq!(restore_count(&dir, 6).unwrap(), 6);
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(read_count(&dir).unwrap(), 0);
+        let first = reserve(&dir, HARD_STOP).unwrap();
+        assert_eq!(first.count_used, 0);
         let _ = fs::remove_dir_all(&dir);
     }
 

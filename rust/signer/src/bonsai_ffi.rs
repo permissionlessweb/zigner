@@ -102,6 +102,33 @@ pub fn bonsai_signature_count(counter_dir: &str) -> Result<u64, ErrorDisplayed> 
     }
 }
 
+pub fn bonsai_restore_count(counter_dir: &str, floor: u64) -> Result<u64, ErrorDisplayed> {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        bonsai_pq::restore_count(std::path::Path::new(counter_dir), floor).map_err(displayed)
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        let _ = (counter_dir, floor);
+        Err(feature_off())
+    }
+}
+
+/// 33-byte unified-address receiver: scheme `0x01`, then SHA-256 of the body.
+/// Encoding the `tu` string is the hot wallet's job. This does not sign.
+pub fn bonsai_receiver(public_key: &[u8]) -> Result<Vec<u8>, ErrorDisplayed> {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        let key = copy_array(public_key, "public key")?;
+        Ok(bonsai_pq::receiver_data(&key).to_vec())
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        let _ = public_key;
+        Err(feature_off())
+    }
+}
+
 pub fn bonsai_verify(public_key: &[u8], message: &[u8], context: &[u8], signature: &[u8]) -> bool {
     #[cfg(feature = "bonsai-pq")]
     {
@@ -268,6 +295,16 @@ mod tests {
             ErrorDisplayed::Str { s } => assert_eq!(s, FEATURE_OFF),
             other => panic!("unexpected {:?}", other),
         }
+        let err = bonsai_restore_count("/tmp", 1).unwrap_err();
+        match err {
+            ErrorDisplayed::Str { s } => assert_eq!(s, FEATURE_OFF),
+            other => panic!("unexpected {:?}", other),
+        }
+        let err = bonsai_receiver(&[0; 40]).unwrap_err();
+        match err {
+            ErrorDisplayed::Str { s } => assert_eq!(s, FEATURE_OFF),
+            other => panic!("unexpected {:?}", other),
+        }
         assert!(!bonsai_verify_pq_spend(
             &[0; 40],
             BonsaiZcashNetwork::Main,
@@ -328,6 +365,21 @@ mod tests {
         assert_eq!(
             bonsai_signature_count(spend_dir.to_str().unwrap()).unwrap(),
             1
+        );
+        let mut key = [0u8; 40];
+        key.copy_from_slice(&pk);
+        assert_eq!(
+            bonsai_receiver(&pk).unwrap(),
+            bonsai_pq::receiver_data(&key).to_vec()
+        );
+        assert!(bonsai_receiver(&[0; 39]).is_err());
+        assert_eq!(
+            bonsai_restore_count(spend_dir.to_str().unwrap(), 0).unwrap(),
+            1
+        );
+        assert_eq!(
+            bonsai_restore_count(spend_dir.to_str().unwrap(), 4).unwrap(),
+            4
         );
         let _ = std::fs::remove_dir_all(spend_dir);
     }

@@ -22,12 +22,13 @@ mod zcash;
 
 pub use counter::{plan, Reservation, HARD_STOP, WARN_AT};
 #[cfg(not(target_arch = "wasm32"))]
-pub use counter::{read_count, reserve};
+pub use counter::{read_count, reserve, restore_count};
 pub use derive::{derive_seeds, Seeds, CURVE, PURPOSE, ROLE, SEED_LEN};
 pub use frame::frame;
 pub use zcash::{
-    single_key_body, single_key_unlock, PqInput, ZcashNetwork, BODY_LEN, DIGEST_LEN, MAX_PQ_INPUTS,
-    OP_CHECKPQSIG, SIGHASH_ALL, UNLOCK_LEN,
+    output_pays, receiver_data, script_commitment, single_key_body, single_key_unlock, PqInput,
+    ZcashNetwork, BODY_LEN, COMMITMENT_LEN, DIGEST_LEN, MAX_PQ_INPUTS, OP_CHECKPQSIG, PQ_FORMAT,
+    PQ_SCHEME_BONSAI, RECEIVER_LEN, SIGHASH_ALL, UA_TYPECODE, UNLOCK_LEN,
 };
 
 pub const PUBLIC_KEY_LEN: usize = 40;
@@ -49,6 +50,9 @@ pub enum BonsaiError {
     BadInput(&'static str),
     Budget,
     Ceiling,
+    /// The counter directory is there and the count file is not. Signing
+    /// would reuse a one-time index. Restore an attested count instead.
+    CounterLost,
     Fault,
     Io(std::io::Error),
 }
@@ -60,6 +64,7 @@ impl std::fmt::Display for BonsaiError {
             BonsaiError::BadInput(msg) => write!(f, "bonsai input: {msg}"),
             BonsaiError::Budget => write!(f, "bonsai signature budget exhausted"),
             BonsaiError::Ceiling => write!(f, "bonsai ceiling must be 1..=2^20"),
+            BonsaiError::CounterLost => write!(f, "bonsai counter file is missing"),
             BonsaiError::Fault => write!(f, "bonsai sign disagreed with itself"),
             BonsaiError::Io(err) => write!(f, "bonsai counter io: {err}"),
         }

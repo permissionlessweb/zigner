@@ -34,8 +34,9 @@ pub mod auth;
 pub mod bonsai_ffi;
 pub use bonsai_ffi::{
     bonsai_hard_stop, bonsai_pq_available, bonsai_pq_signatures_ur, bonsai_public_key,
-    bonsai_sign_pq_spends, bonsai_signature_count, bonsai_verify, bonsai_verify_pq_spend,
-    bonsai_warn_at, BonsaiPqInput, BonsaiPqSignatures, BonsaiZcashNetwork,
+    bonsai_receiver, bonsai_restore_count, bonsai_sign_pq_spends, bonsai_signature_count,
+    bonsai_verify, bonsai_verify_pq_spend, bonsai_warn_at, BonsaiPqInput, BonsaiPqSignatures,
+    BonsaiZcashNetwork,
 };
 pub mod backup;
 mod ffi_types;

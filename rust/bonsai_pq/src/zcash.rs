@@ -17,6 +17,16 @@ use crate::{BonsaiError, PUBLIC_KEY_LEN, SIGNATURE_LEN};
 pub const MAX_PQ_INPUTS: usize = 40;
 
 pub const DIGEST_LEN: usize = 32;
+pub const COMMITMENT_LEN: usize = 32;
+/// Format byte of a PQ output. The unified-address typecode implies this.
+pub const PQ_FORMAT: u8 = 0;
+/// Scheme byte of a Bonsai single-key body. Unknown schemes stay payable.
+pub const PQ_SCHEME_BONSAI: u8 = 1;
+/// Provisional ZIP 316 typecode for a format-0 PQ receiver. `tu` prefix only.
+pub const UA_TYPECODE: u8 = 0x04;
+/// `scheme || commitment`. Any other length is rejected by a consumer.
+pub const RECEIVER_LEN: usize = PQ_SCHEME_LEN + COMMITMENT_LEN;
+const PQ_SCHEME_LEN: usize = 1;
 /// `OP_CHECKPQSIG` in `zcash_script`.
 pub const OP_CHECKPQSIG: u8 = 0xba;
 /// Appended by the unlock encoder. The signer does not write it.
@@ -49,6 +59,35 @@ pub struct PqInput {
     pub pq_input_index: u32,
     pub digest: [u8; DIGEST_LEN],
     pub public_key: [u8; PUBLIC_KEY_LEN],
+}
+
+/// SHA-256 of the 42-byte single-key body. No prefix and no personalization.
+pub fn script_commitment(public_key: &[u8; PUBLIC_KEY_LEN]) -> [u8; COMMITMENT_LEN] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(single_key_body(public_key)).into()
+}
+
+/// Receiver data: scheme byte, then [`script_commitment`].
+pub fn receiver_data(public_key: &[u8; PUBLIC_KEY_LEN]) -> [u8; RECEIVER_LEN] {
+    let mut data = [0u8; RECEIVER_LEN];
+    data[0] = PQ_SCHEME_BONSAI;
+    data[1..].copy_from_slice(&script_commitment(public_key));
+    data
+}
+
+/// This key can spend a format-0 output whose scheme and commitment match
+/// [`receiver_data`]. A different scheme is someone else's receiver.
+pub fn output_pays(
+    public_key: &[u8; PUBLIC_KEY_LEN],
+    format: u8,
+    scheme: u8,
+    commitment: &[u8; COMMITMENT_LEN],
+) -> bool {
+    if format != PQ_FORMAT {
+        return false;
+    }
+    let ours = receiver_data(public_key);
+    scheme == ours[0] && commitment == &ours[1..]
 }
 
 /// `PUSH<40>(public key) OP_CHECKPQSIG`. Forty-two bytes.
@@ -137,6 +176,22 @@ mod tests {
         assert_eq!(body[BODY_LEN - 1], OP_CHECKPQSIG);
         let commitment = Sha256::digest(body);
         assert_eq!(crate::hex_encode(&commitment), ZIP_COMMITMENT);
+        let commitment_bytes: [u8; COMMITMENT_LEN] = commitment.into();
+        let receiver = receiver_data(&key);
+        assert_eq!(receiver.len(), RECEIVER_LEN);
+        assert_eq!(receiver[0], PQ_SCHEME_BONSAI);
+        assert_eq!(&receiver[1..], &commitment_bytes);
+        assert_eq!(UA_TYPECODE, 0x04);
+        assert!(output_pays(
+            &key,
+            PQ_FORMAT,
+            PQ_SCHEME_BONSAI,
+            &commitment_bytes
+        ));
+        assert!(!output_pays(&key, 1, PQ_SCHEME_BONSAI, &commitment_bytes));
+        let mut other = commitment_bytes;
+        other[0] ^= 1;
+        assert!(!output_pays(&key, PQ_FORMAT, PQ_SCHEME_BONSAI, &other));
 
         let signature = [0x55u8; SIGNATURE_LEN];
         let unlock = single_key_unlock(&signature, &body).unwrap();

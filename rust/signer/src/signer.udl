@@ -783,6 +783,10 @@ namespace signer {
     sequence<u8> bonsai_public_key([ByRef] sequence<u8> seed, u32 index);
     [Throws=ErrorDisplayed]
     u64 bonsai_signature_count([ByRef] string counter_dir);
+    [Throws=ErrorDisplayed]
+    u64 bonsai_restore_count([ByRef] string counter_dir, u64 floor);
+    [Throws=ErrorDisplayed]
+    sequence<u8> bonsai_receiver([ByRef] sequence<u8> public_key);
     boolean bonsai_verify([ByRef] sequence<u8> public_key, [ByRef] sequence<u8> message, [ByRef] sequence<u8> context, [ByRef] sequence<u8> signature);
     [Throws=ErrorDisplayed]
     BonsaiPqSignatures bonsai_sign_pq_spends([ByRef] sequence<u8> seed, u32 index, BonsaiZcashNetwork network, [ByRef] sequence<BonsaiPqInput> inputs, [ByRef] string counter_dir, u64 ceiling);
