@@ -2826,6 +2826,68 @@ fn single_request_pczt(payload: &[u8]) -> Option<pczt::Pczt> {
     }
 }
 
+/// The per-message PCZTs of a batch module request (legacy 0x04 or compact
+/// 0x06), in request order. `None` for anything else or a malformed batch, so
+/// the module still gets the bytes and reports its own parse error.
+fn batch_request_pczts(payload: &[u8]) -> Option<Vec<pczt::Pczt>> {
+    let [0x53, 0x04, 0x04 | 0x06, rest @ ..] = payload else {
+        return None;
+    };
+    let (&count, mut rest) = rest.split_first()?;
+    if count == 0 {
+        return None;
+    }
+    let mut pczts = Vec::with_capacity(count as usize);
+    for _ in 0..count {
+        let (&id_len, after_count) = rest.split_first()?;
+        let id_len = id_len as usize;
+        let after_id = after_count.get(id_len..)?;
+        let pczt_len = u32::from_le_bytes(after_id.get(..4)?.try_into().ok()?) as usize;
+        let body_end = 4usize.checked_add(pczt_len)?;
+        let body = after_id.get(4..body_end)?;
+        pczts.push(pczt::Pczt::parse(body).ok()?);
+        rest = after_id.get(body_end..)?;
+    }
+    Some(pczts)
+}
+
+/// Which account owns every PCZT of a batch.
+enum BatchAccount {
+    /// One ZIP 32 account owns all of them, so a single module pass covers it.
+    One(u32),
+    /// The messages split across accounts; one signature cannot cover them.
+    Mixed,
+    /// Some message's owner can't be proven natively (or it spends nothing
+    /// shielded), so leave the request to the module's own attempts.
+    Unknown,
+}
+
+/// Find the account that owns every PCZT of a batch. Unlike a single request,
+/// a batch has no per-message fallback: the module signs all of it with one
+/// account, all-or-nothing, so the account must be chosen before signing.
+fn batch_spend_account(
+    pczts: &[pczt::Pczt],
+    seed_phrase: &str,
+    mainnet: bool,
+    hint: u32,
+) -> BatchAccount {
+    let mut owner: Option<u32> = None;
+    for pczt in pczts {
+        let Some(found) = zcash_spend_account(seed_phrase, pczt, mainnet, owner.unwrap_or(hint))
+        else {
+            return BatchAccount::Unknown;
+        };
+        let Some(found) = found else {
+            return BatchAccount::Unknown;
+        };
+        match owner {
+            Some(previous) if previous != found => return BatchAccount::Mixed,
+            _ => owner = Some(found),
+        }
+    }
+    owner.map_or(BatchAccount::Unknown, BatchAccount::One)
+}
+
 /// The ZIP 32 account whose `ak`, randomized by a spend's `alpha`,
 /// is that spend's `rk`: the account the transaction spends from. Public
 /// data and one point multiplication per account and spend; no signing.
@@ -5115,6 +5177,24 @@ pub fn module_sign_request(
                 s: format!("{e:?}"),
             })
     };
+    // a batch (a vizor swap) spends from one pocket for all of its messages,
+    // and the module signs the whole batch with a single account. Find that
+    // account natively first: the old fallback loop could never recover,
+    // because one wrong account refuses every message and the batch is
+    // all-or-nothing.
+    if let Some(pczts) = batch_request_pczts(payload) {
+        match batch_spend_account(&pczts, seed_phrase, mainnet, account) {
+            BatchAccount::One(found) => return sign_as(found),
+            BatchAccount::Mixed => {
+                return Err(ErrorDisplayed::Str {
+                    s: "this batch's messages spend from more than one zcash account - one \
+                        signature cannot authorize them together"
+                        .to_string(),
+                })
+            }
+            BatchAccount::Unknown => {}
+        }
+    }
     // a single shielded request: find the account natively, so the slow
     // interpreted module signs once. Spends no account of this seed owns go
     // to the module once too, for its own refusal.
@@ -5349,7 +5429,9 @@ pub fn decode_ur_zcash_sign_batch(
     let data = take_field(1)?;
     let request_id = take_field(2)?;
     if request_id.is_empty() {
-        return Err(err("zcash-sign-batch: request id must not be empty".to_string()));
+        return Err(err(
+            "zcash-sign-batch: request id must not be empty".to_string()
+        ));
     }
     if data.len().saturating_add(request_id.len()) > KEYSTONE_BATCH_MAX_BYTES {
         return Err(err(format!(
@@ -5420,7 +5502,9 @@ pub fn encode_ur_zcash_batch_sig_result(
         return Err(err("request id must not be empty".to_string()));
     }
     if firmware_version.len() != 3 {
-        return Err(err("firmware version must be [major, minor, build]".to_string()));
+        return Err(err(
+            "firmware version must be [major, minor, build]".to_string()
+        ));
     }
 
     // prelude || ver_len:u8 || version || count:u8 ||
@@ -5429,7 +5513,7 @@ pub fn encode_ur_zcash_batch_sig_result(
     let truncated = || err("module response truncated".to_string());
     let [0x53, 0x04, 0x08, rest @ ..] = module_response else {
         return Err(err(
-            "module did not answer with a compact batch response".to_string(),
+            "module did not answer with a compact batch response".to_string()
         ));
     };
     let (&ver_len, rest) = rest.split_first().ok_or_else(truncated)?;
@@ -5480,7 +5564,11 @@ pub fn encode_ur_zcash_batch_sig_result(
 
     // { 1: data, 2: request-id, 3: firmware version }
     let mut cbor = vec![0xa3];
-    for (key, value) in [(1u32, data.as_slice()), (2, request_id), (3, firmware_version)] {
+    for (key, value) in [
+        (1u32, data.as_slice()),
+        (2, request_id),
+        (3, firmware_version),
+    ] {
         cbor_uint(&mut cbor, key);
         cbor_bytes(&mut cbor, value);
     }
@@ -6170,7 +6258,10 @@ mod zcash_pczt_tests {
     fn keystone_batch_ur(pczts: &[Vec<u8>], request_id: &[u8]) -> Vec<String> {
         use pczt::roles::signer::batch::BatchSignRequest;
         let batch = BatchSignRequest::new(
-            pczts.iter().map(|b| Pczt::parse(b).expect("fixture parses")).collect(),
+            pczts
+                .iter()
+                .map(|b| Pczt::parse(b).expect("fixture parses"))
+                .collect(),
         );
         let data = batch.serialize().expect("batch encodes");
         let mut cbor = vec![0xa2];
@@ -6186,9 +6277,7 @@ mod zcash_pczt_tests {
 
     /// Sign a vizor batch the way the phone does and read the answer back the
     /// way vizor's `decode_zcash_batch_sign_response` does.
-    fn sign_keystone_batch(
-        pczts: &[Vec<u8>],
-    ) -> pczt::roles::signer::batch::BatchSignResponse {
+    fn sign_keystone_batch(pczts: &[Vec<u8>]) -> pczt::roles::signer::batch::BatchSignResponse {
         use pczt::roles::signer::batch::BatchSignResponse;
         const MODULE: &[u8] =
             include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
@@ -6212,8 +6301,9 @@ mod zcash_pczt_tests {
             .iter()
             .all(|p| p.starts_with("ur:zcash-batch-sig-result/")));
 
-        let fields = super::parse_cbor_bytes_map(&super::ur_message(&ur_parts).expect("reassembles"))
-            .expect("answer is a CBOR map");
+        let fields =
+            super::parse_cbor_bytes_map(&super::ur_message(&ur_parts).expect("reassembles"))
+                .expect("answer is a CBOR map");
         let keys: Vec<u8> = fields.iter().map(|(k, _)| *k).collect();
         assert_eq!(keys, [1, 2, 3]);
         assert_eq!(fields[1].1, b"swap-1", "the request id is echoed");
@@ -6241,6 +6331,56 @@ mod zcash_pczt_tests {
         assert!(response.signatures().iter().all(|s| !s.is_empty()));
     }
 
+    /// zafu's pockets are ZIP 32 accounts above 0; a swap's batch spends from
+    /// one of them while the phone still asks the module for account 0. The
+    /// kernel must find the owning pocket before signing, or every message is
+    /// refused as "wrong account" and the batch never signs.
+    #[test]
+    fn a_keystone_batch_from_a_pocket_is_signed_as_that_pocket() {
+        const MODULE: &[u8] =
+            include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
+        use pczt::roles::signer::batch::BatchSignResponse;
+        let a = build_v5_fixture_at(3, true, false);
+        let b = build_v5_fixture_at(3, true, false);
+        assert_ne!(a.pczt, b.pczt);
+        let parts = keystone_batch_ur(&[a.pczt, b.pczt], b"swap-pocket");
+        let request = super::decode_ur_zcash_sign_batch(parts).expect("batch decodes");
+        let response = super::module_sign_request(MODULE, &request.payload, MNEMONIC, 0, true)
+            .expect("the pocket's account signs the whole batch");
+        let ur_parts = super::encode_ur_zcash_batch_sig_result(
+            &response,
+            &request.request_id,
+            request.count,
+            &[0, 14, 0],
+            200,
+        )
+        .expect("answer encodes");
+        let fields =
+            super::parse_cbor_bytes_map(&super::ur_message(&ur_parts).expect("reassembles"))
+                .expect("answer is a CBOR map");
+        let answer = BatchSignResponse::parse(&fields[0].1).expect("PCZS response parses");
+        assert_eq!(answer.signatures().len(), 2);
+        assert!(answer.signatures().iter().all(|s| !s.is_empty()));
+    }
+
+    /// A batch that genuinely mixes accounts cannot be authorized by one
+    /// module pass. Refuse it by name, not as the generic "wrong account".
+    #[test]
+    fn a_batch_split_across_accounts_is_refused_precisely() {
+        const MODULE: &[u8] =
+            include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
+        let a = build_v5_fixture_at(3, true, false);
+        let b = build_v5_fixture_at(5, true, false);
+        let parts = keystone_batch_ur(&[a.pczt, b.pczt], b"mixed");
+        let request = super::decode_ur_zcash_sign_batch(parts).expect("batch decodes");
+        match super::module_sign_request(MODULE, &request.payload, MNEMONIC, 0, true) {
+            Err(crate::ErrorDisplayed::Str { s }) => {
+                assert!(s.contains("more than one zcash account"), "{}", s)
+            }
+            other => panic!("expected a mixed-account refusal, got {:?}", other),
+        }
+    }
+
     #[test]
     fn a_keystone_batch_without_a_request_id_is_refused() {
         let fx = build_v5_fixture(true, false);
@@ -6264,8 +6404,12 @@ mod zcash_pczt_tests {
         let mut response = vec![0x53, 0x04, 0x08, 1, b'1', 1, 1, b'0', 1, 0, 0];
         response.extend_from_slice(&[0u8; 4]);
         response.extend_from_slice(&[7u8; 64]);
-        assert!(super::encode_ur_zcash_batch_sig_result(&response, b"r", 2, &[0, 14, 0], 0).is_err());
-        assert!(super::encode_ur_zcash_batch_sig_result(&response, b"r", 1, &[0, 14, 0], 0).is_ok());
+        assert!(
+            super::encode_ur_zcash_batch_sig_result(&response, b"r", 2, &[0, 14, 0], 0).is_err()
+        );
+        assert!(
+            super::encode_ur_zcash_batch_sig_result(&response, b"r", 1, &[0, 14, 0], 0).is_ok()
+        );
     }
 
     #[test]
@@ -6276,9 +6420,16 @@ mod zcash_pczt_tests {
         let part = ur::ur::encode(&[0x00], &ur::Type::Custom("zcash-sign-batch"));
         match super::decode_ur_zcash_sign_batch(vec![part]) {
             Err(super::ErrorDisplayed::Str { s }) => {
-                assert!(s.starts_with("zcash-sign-batch:"), "unexpected error: {}", s);
+                assert!(
+                    s.starts_with("zcash-sign-batch:"),
+                    "unexpected error: {}",
+                    s
+                );
             }
-            other => panic!("expected prefixed refusal, got {:?}", other.map(|r| r.count)),
+            other => panic!(
+                "expected prefixed refusal, got {:?}",
+                other.map(|r| r.count)
+            ),
         }
     }
 
