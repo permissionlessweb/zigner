@@ -204,8 +204,8 @@ mod tests {
     }
 
     #[test]
-    fn ledger_key_is_not_the_zip_worked_example() {
-        let pk = include_bytes!("../tests/data/bonsai_ledger.pk");
+    fn derived_key_is_not_the_zip_worked_example() {
+        let pk = include_bytes!("../tests/data/blake2_regtest.pk");
         let key: [u8; PUBLIC_KEY_LEN] = pk.as_slice().try_into().unwrap();
         let body = single_key_body(&key);
         assert_eq!(body.len(), 42);

@@ -1,6 +1,6 @@
 # Bonsai transparent signing
 
-ZPQ-SHA2-160 0.2.0 is research code. It has no security proof and no outside review. Do not protect anything of value with it.
+ZPQ-B2SB-160 (`zpq-blake2-160` 0.4.0-rc.1) is research code. It has no security proof and no outside review. Do not protect anything of value with it.
 
 The `bonsai-pq` feature is off unless an experimental debug build asks for it. Signing fails closed without that feature. This note covers a transparent spend. It does not add another protocol.
 
@@ -29,11 +29,10 @@ Vizor does better:
 - It receives, spends, restarts, and restores on a regtest node whose NU8 activation includes Bonsai outputs. Change goes to the lowest-index input key. Funds wait six confirmations. Cross-pool payments and unsigned-review cancellation are implemented.
 - A software account provisions a recoverable ten-key window, stores the issued key before showing the address, and re-scans that window after a seed restore. The address on screen does not rotate after a payment. Hardware accounts cannot issue Bonsai addresses.
 - Indexed discovery and a fixed displayed address are clearer for someone holding many receivers.
-- A SHA-2 `asm` build was faster on an Apple M5 Pro (2026-12-05), medians of key generation 25.39 ms to 7.06 ms, signing 22.12 ms to 7.13 ms, and verification 0.0857 ms to 0.0339 ms, with identical checksums. Those figures are for an older `zpq-sha2-160` revision (`b8e24e25`), not for the branch's current dependency.
 
 We do better:
 
-- This signer stays on `zpq-sha2-160` 0.2.0, the scheme named by the current drafts. Vizor's current build uses `zpq-blake2-160` 0.4.0-rc.1, which is a different scheme.
+- This signer uses `zpq-blake2-160` 0.4.0-rc.1, the scheme the transparent verifier checks. Regular mode, a 40-byte secret, a 20-byte public seed, and the length-prefixed context. The signer does not set a BLAKE2 personalization of its own.
 - The signing context (`ZCASH/PQ/OUT/{main,test,regtest}\x00\x01`) and the 42-byte body match the outputs draft.
 - The count is durable before the signature exists. A missing count file does not restart at zero.
 - The experimental code is off in a normal build and fails closed.
@@ -45,10 +44,9 @@ Adopted here:
 
 Left for later, in this order:
 
-1. Broadcast one transparent spend on a node that implements the draft. Vizor's tested Zakura revision is `cdec8bf6d721bdcaaba4d2c69acee42f5bfb2efa`. The regtest binary available here is zakurad 1.8.9 and has no PQ opcode.
+1. A hot-wallet broadcast of a transparent spend. This note is the signer.
 2. A multi-key receive window, only if one account must publish many receivers. The outputs draft does not require HD scanning. This address is a pure function of one 40-byte key, so a cache of issued addresses cannot drift from the key.
-3. The SHA-2 `asm` feature, after a run that shows identical public keys and signatures. Not enabled here.
-4. Vizor's blake2 scheme, its database of issued receivers, and its vault screens. Those belong to a different scheme and a full wallet, not to this signer.
+3. Vizor's database of issued receivers and its vault screens. Those belong to a full wallet, not to this signer.
 
 ## Review
 

@@ -1,7 +1,7 @@
 //! Experimental Bonsai entry points.
 //!
 //! The UDL functions exist in every build. Without the `bonsai-pq` feature
-//! they fail closed and do not link ZPQ-SHA2-160. The three 20-byte seeds
+//! they fail closed and do not link ZPQ-B2SB-160. The three 20-byte seeds
 //! stay inside the crate and are wiped there. Callers pass the BIP-39 seed.
 //!
 //! PQ spend signatures leave the device as a BC-UR fountain, the same

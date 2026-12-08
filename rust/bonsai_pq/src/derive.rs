@@ -5,10 +5,10 @@
 //! `pk_seed` comes from a keyed HMAC on that node, which is unique to
 //! `m/1009'/2'/{index}'`.
 //!
-//! Field order is the order `SigningKey::from_seeds` and Zakura's
-//! `from_seed` expect: `sk_seed`, then `sk_prf`, then `pk_seed`. This path
-//! is not a ZIP and not a wallet standard. Zakura's smoke key repeats one
-//! integer and does not define a derivation.
+//! Zakura's `from_seed` takes `sk_seed`, then `sk_prf`, then `pk_seed`.
+//! The first 40 bytes are the secret. The crate derives its internal seeds
+//! from that secret. This path is not a ZIP and not a wallet standard.
+//! Zakura's smoke key repeats one integer and does not define a derivation.
 
 use hmac::{Hmac, Mac};
 use sha2::Sha512;
@@ -25,7 +25,7 @@ const HARDENED: u32 = 0x8000_0000;
 
 type HmacSha512 = Hmac<Sha512>;
 
-/// The three 20-byte inputs `SigningKey::from_seeds` takes. Wiped on drop.
+/// The 40-byte secret, in two halves, then the public seed. Wiped on drop.
 pub struct Seeds {
     pub sk_seed: [u8; SEED_LEN],
     pub sk_prf: [u8; SEED_LEN],

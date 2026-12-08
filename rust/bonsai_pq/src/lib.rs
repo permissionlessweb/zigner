@@ -1,7 +1,8 @@
 //! Experimental Bonsai signer.
 //!
-//! ZPQ-SHA2-160 0.2.0 is research code. It has no security proof and no
-//! outside review. Do not protect anything of value with it.
+//! ZPQ-B2SB-160 (`zpq-blake2-160` 0.4.0-rc.1) is research code. It has no
+//! security proof and no outside review. Do not protect anything of value
+//! with it.
 //!
 //! The `bonsai-pq` feature is off by default. Without it, seed derivation,
 //! message framing, the Zcash script helpers, and the counter still compile.

@@ -1001,7 +1001,7 @@ dependencies = [
  "hmac 0.12.1",
  "sha2 0.10.9",
  "zeroize",
- "zpq-sha2-160",
+ "zpq-blake2-160",
 ]
 
 [[package]]
@@ -10604,6 +10604,16 @@ source = "git+https://github.com/rotkonetworks/zcli.git?rev=fb73a16325bbc026e20e
 dependencies = [
  "rand_core 0.6.4",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "zpq-blake2-160"
+version = "0.4.0-rc.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54c07746ffda57faf72012abf7e3ae75c1f9d5ea5a0fa82a71cac192b3d8ceac"
+dependencies = [
+ "blake2",
+ "zeroize",
 ]
 
 [[package]]

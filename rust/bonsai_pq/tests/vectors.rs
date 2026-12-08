@@ -1,80 +1,85 @@
-//! Published ZPQ-SHA2-160 vectors.
+//! Known answers for ZPQ-B2SB-160.
 //!
-//! `tests/data/bonsai_ledger_*` are Zakura's `zcash_transparent` fixtures
-//! (`fixture-key-message-130` at tag zpq-sha2-160-v0.2.0). The fixture is
-//! signed with no context. Every case in the local `kat.json` must verify
-//! to its `valid` flag. A missing kat directory fails that test.
+//! `tests/data/blake2_regtest.pk` and `.sig` come from Zakura's
+//! `pq::bonsai::SigningKey` in regular mode. The 60-byte seed is
+//! `sk_seed || sk_prf || pk_seed` for BIP-39 seed `[0x11; 64]` at index 0.
+//! The message is 32 bytes of `0x42`. The context is the regtest spend
+//! context. Zakura signs the length-prefixed framing. This test checks both
+//! directions against `zpq-blake2-160` 0.4.0-rc.1: our signature matches
+//! that vector, and each side's signature verifies on the other side.
 
 #![cfg(feature = "bonsai-pq")]
 
 use std::fs;
-use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use zpq_sha2_160::{verify, KeyMode, SigningKey};
+use bonsai_pq::{
+    derive_seeds, frame, public_key, sign_pq_spends, verify, PqInput, ZcashNetwork, SIGNATURE_LEN,
+};
+use zpq_blake2_160::{verify as crate_verify, KeyMode, SigningKey};
 
-fn vectors_dir() -> PathBuf {
-    if let Ok(path) = std::env::var("BONSAI_VECTORS") {
-        return PathBuf::from(path);
-    }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../../bonsai/vectors")
-}
-
-fn decode_hex(text: &str) -> Vec<u8> {
-    assert!(text.len().is_multiple_of(2), "odd hex");
-    (0..text.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&text[i..i + 2], 16).expect("hex"))
-        .collect()
-}
+const MESSAGE: [u8; 32] = [0x42; 32];
 
 #[test]
-fn kat_verifies_every_case() {
-    let dir = vectors_dir();
-    let kat_path = dir.join("kat.json");
-    let kat_text = fs::read_to_string(&kat_path).unwrap_or_else(|err| {
-        panic!(
-            "Bonsai vectors missing at {} ({err}). Set BONSAI_VECTORS to the vectors/ directory.",
-            kat_path.display()
-        )
-    });
-    let kat: serde_json::Value = serde_json::from_str(&kat_text).unwrap();
-    assert_eq!(kat["scheme"], "ZPQ-SHA2-160");
-    assert_eq!(kat["public_key_bytes"], 40);
-    assert_eq!(kat["signature_bytes"], 7812);
-    let cases = kat["cases"].as_array().expect("cases");
-    assert!(!cases.is_empty());
+fn zakura_vector_matches_both_ways() {
+    let seed = [0x11u8; 64];
+    let context = ZcashNetwork::Regtest.signing_context();
+    let pk = public_key(&seed, 0).unwrap();
+    let expected_pk = include_bytes!("data/blake2_regtest.pk");
+    let expected_sig = include_bytes!("data/blake2_regtest.sig");
+    assert_eq!(pk.as_slice(), expected_pk.as_slice());
+    assert_eq!(expected_sig.len(), SIGNATURE_LEN);
 
-    for case in cases {
-        let name = case["name"].as_str().unwrap();
-        let pk = decode_hex(case["public_key"].as_str().unwrap());
-        let message = decode_hex(case["message"].as_str().unwrap());
-        let signature = decode_hex(case["signature"].as_str().unwrap());
-        let valid = case["valid"].as_bool().unwrap();
-        assert_eq!(verify(&pk, &message, &signature), valid, "{name} verify");
-    }
-}
+    let framed = frame(context, &MESSAGE).unwrap();
+    assert_eq!(framed[0] as usize, context.len());
+    assert_eq!(&framed[1..1 + context.len()], context);
+    assert_eq!(&framed[1 + context.len()..], &MESSAGE);
 
-/// Zakura's bundled ledger vector. Seed order is sk_seed || sk_prf || pk_seed.
-/// The fixture message is signed with no context.
-#[test]
-fn ledger_vector_matches_zakura() {
-    let seed = include_bytes!("data/bonsai_ledger.seed");
-    let pk = include_bytes!("data/bonsai_ledger.pk");
-    let message = include_bytes!("data/bonsai_ledger_130.msg");
-    let signature = include_bytes!("data/bonsai_ledger_130.sig");
-    assert_eq!(seed.len(), 60);
-    assert_eq!(pk.len(), 40);
-    assert_eq!(signature.len(), 7812);
-    let key = SigningKey::from_seeds(
-        KeyMode::Regular,
-        seed[0..20].try_into().unwrap(),
-        seed[20..40].try_into().unwrap(),
-        seed[40..60].try_into().unwrap(),
-    );
-    assert_eq!(key.public_key().as_slice(), pk.as_slice());
-    assert!(verify(pk, message, signature));
-    assert_eq!(key.sign(message).as_slice(), signature.as_slice());
-    let framed = bonsai_pq::frame(b"ZCASH/PQ/OUT/regtest\x00\x01", message).unwrap();
-    assert_eq!(framed[0], 22);
-    assert_ne!(&framed[1..], message.as_slice());
+    let seeds = derive_seeds(&seed, 0).unwrap();
+    let mut secret = [0u8; 40];
+    secret[..20].copy_from_slice(&seeds.sk_seed);
+    secret[20..].copy_from_slice(&seeds.sk_prf);
+    let direct = SigningKey::from_seed(KeyMode::Regular, secret, seeds.pk_seed);
+    assert_eq!(direct.public_key(), pk);
+    let direct_sig = direct.sign(&framed);
+    assert_eq!(direct_sig.as_slice(), expected_sig.as_slice());
+
+    assert!(verify(&pk, &MESSAGE, context, &direct_sig));
+    assert!(crate_verify(&pk, &framed, &direct_sig));
+
+    let dir = std::env::temp_dir().join(format!(
+        "bonsai-pq-kat-{}",
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let signed = sign_pq_spends(
+        &seed,
+        0,
+        ZcashNetwork::Regtest,
+        &[PqInput {
+            pq_input_index: 0,
+            digest: MESSAGE,
+            public_key: pk,
+        }],
+        &dir,
+        4,
+    )
+    .unwrap();
+    assert_eq!(signed.signatures.as_slice(), direct_sig.as_slice());
+    assert!(crate_verify(&pk, &framed, &signed.signatures));
+    assert!(verify(&pk, &MESSAGE, context, &signed.signatures));
+    assert!(!crate_verify(&pk, &MESSAGE, &direct_sig));
+    assert!(!verify(
+        &pk,
+        &MESSAGE,
+        ZcashNetwork::Main.signing_context(),
+        &direct_sig
+    ));
+    let mut flipped = direct_sig;
+    flipped[0] ^= 1;
+    assert!(!verify(&pk, &MESSAGE, context, &flipped));
+    assert!(!crate_verify(&pk, &framed, &flipped));
+    let _ = fs::remove_dir_all(&dir);
 }

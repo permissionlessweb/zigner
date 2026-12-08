@@ -33,7 +33,7 @@ members = [
 # pre-release digest pin (or an ml-dsa build on the signature v2 line).
 # bonsai_pq is excluded the same way (off by default, own lockfile). Its
 # sha2 0.10 and zeroize 1.8 line already resolves here. The exclusion keeps
-# a default build from linking ZPQ-SHA2-160.
+# a default build from linking ZPQ-B2SB-160.
 exclude = ["pq_hybrid", "bonsai_pq"]
 
 # Shared crates — single source of truth across zcli/zafu/zigner

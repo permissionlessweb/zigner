@@ -11,9 +11,11 @@
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
-#[cfg(not(target_arch = "wasm32"))]
 use zeroize::Zeroize;
-use zpq_sha2_160::{verify as zpq_verify, KeyMode, SigningKey};
+use zpq_blake2_160::{verify as zpq_verify, KeyMode, SigningKey};
+
+const _: () = assert!(SIGNATURE_LEN == zpq_blake2_160::SIGNATURE_BYTES);
+const _: () = assert!(PUBLIC_KEY_LEN == zpq_blake2_160::PUBLIC_KEY_BYTES);
 
 #[cfg(not(target_arch = "wasm32"))]
 use crate::counter::reserve;
@@ -90,7 +92,14 @@ pub fn sign_pq_spends(
 }
 
 fn signing_key(seeds: &Seeds) -> SigningKey {
-    SigningKey::from_seeds(KeyMode::Regular, seeds.sk_seed, seeds.sk_prf, seeds.pk_seed)
+    // Zakura splits a 60-byte seed at 40/20 and passes those slices here.
+    // The 40-byte secret is not the internal seed; the crate derives that.
+    let mut secret = [0u8; 40];
+    secret[..20].copy_from_slice(&seeds.sk_seed);
+    secret[20..].copy_from_slice(&seeds.sk_prf);
+    let key = SigningKey::from_seed(KeyMode::Regular, secret, seeds.pk_seed);
+    secret.zeroize();
+    key
 }
 
 #[cfg(not(target_arch = "wasm32"))]
