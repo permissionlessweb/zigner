@@ -46,21 +46,23 @@ object ProtocolModule {
 	fun summarize(context: Context, payload: ByteArray): List<ModulePcztSummary> =
 		moduleSummarizeRequest(loadActive(context).toUByteList(), payload.toUByteList())
 
-	/** Sign after user confirmation; returns the response envelope for QR display. */
+	/**
+	 * Sign after user confirmation: the response envelope for QR display, and
+	 * whether mainnet keys signed it. The request names no network; it is the
+	 * network whose keys own the spends.
+	 */
 	fun sign(
 		context: Context,
 		payload: ByteArray,
 		seedPhrase: String,
 		account: UInt,
-		mainnet: Boolean,
-	): ByteArray =
+	): Pair<ByteArray, Boolean> =
 		moduleSignRequest(
 			loadActive(context).toUByteList(),
 			payload.toUByteList(),
 			seedPhrase,
 			account,
-			mainnet,
-		).toByteArray()
+		).let { it.response.toByteArray() to it.mainnet }
 
 	/**
 	 * Zcash PCZT tx_types on the [0x53][crypto][tx_type] prelude:

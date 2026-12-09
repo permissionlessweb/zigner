@@ -68,6 +68,7 @@ import net.rotko.zigner.ui.theme.appliedStroke
 import net.rotko.zigner.ui.theme.fill12
 import net.rotko.zigner.ui.theme.fill6
 import net.rotko.zigner.ui.theme.pink500
+import net.rotko.zigner.ui.theme.warn
 import net.rotko.zigner.ui.theme.red500
 import net.rotko.zigner.ui.theme.red500fill12
 import net.rotko.zigner.ui.theme.textTertiary
@@ -118,14 +119,14 @@ fun KeyDetailsPublicKeyScreen(
 	onMenu: Callback,
 	fvkResult: FvkExportResult? = null,
 	fvkLoading: Boolean = false,
-	/** the ZIP 32 account whose viewing key to show (zcash pockets); 0 elsewhere */
-	onRequestFvk: (UInt) -> Unit = {},
+	/** the ZIP 32 account whose viewing key to show (zcash pockets; 0 elsewhere), and the network */
+	onRequestFvk: (UInt, Boolean) -> Unit = { _, _ -> },
 	zcashDiversifiedAddress: String? = null,
 	zcashDiversifiedLoading: Boolean = false,
-	onRequestZcashDiversifiedAddress: (UInt) -> Unit = {},
+	onRequestZcashDiversifiedAddress: (UInt, Boolean) -> Unit = { _, _ -> },
 	zcashTransparentAddress: String? = null,
 	zcashTransparentLoading: Boolean = false,
-	onRequestZcashTransparentAddress: Callback = {},
+	onRequestZcashTransparentAddress: (Boolean) -> Unit = {},
 	penumbraFreshReceive: PenumbraReceive? = null,
 	penumbraFreshLoading: Boolean = false,
 	onRequestPenumbraFreshReceive: Callback = {},
@@ -145,6 +146,15 @@ fun KeyDetailsPublicKeyScreen(
 	// Zcash account (a zafu pocket) whose viewing key the QR carries
 	var zcashAccount by remember { mutableIntStateOf(0) }
 	var showTransparent by remember { mutableStateOf(false) }
+	// Zcash network the connect code and addresses are for: the same seed
+	// gives other keys on testnet (ZIP 32 coin type 1)
+	var zcashMainnet by remember { mutableStateOf(true) }
+	// the network the viewing-key QR on hand was made for
+	var fvkMainnet by remember { mutableStateOf(true) }
+	val requestFvk = { account: UInt ->
+		fvkMainnet = zcashMainnet
+		onRequestFvk(account, zcashMainnet)
+	}
 
 	// Open on Receive: load the receive address for the network (no viewing
 	// key export). Zcash derives the index-0 diversified address and falls
@@ -153,7 +163,7 @@ fun KeyDetailsPublicKeyScreen(
 	LaunchedEffect(isFvkNetwork, isZcash, isPenumbra) {
 		if (!isFvkNetwork) return@LaunchedEffect
 		when {
-			isZcash -> onRequestZcashDiversifiedAddress(0u)
+			isZcash -> onRequestZcashDiversifiedAddress(0u, zcashMainnet)
 			isPenumbra -> onRequestPenumbraFreshReceive()
 		}
 	}
@@ -162,8 +172,8 @@ fun KeyDetailsPublicKeyScreen(
 	// screen never prepares an FVK QR. Guarded so tab toggling does not
 	// re-export; account switches request their own FVK from the handler.
 	LaunchedEffect(showFvk) {
-		if (isFvkNetwork && showFvk && fvkResult == null && !fvkLoading) {
-			onRequestFvk(if (isZcash) zcashAccount.toUInt() else 0u)
+		if (isFvkNetwork && showFvk && (fvkResult == null || fvkMainnet != zcashMainnet) && !fvkLoading) {
+			requestFvk(if (isZcash) zcashAccount.toUInt() else 0u)
 		}
 	}
 
@@ -309,7 +319,8 @@ fun KeyDetailsPublicKeyScreen(
 										contentScale = ContentScale.Fit,
 										modifier = Modifier.size(264.dp)
 									)
-								} else {
+								} else if (zcashMainnet) {
+									// the stored address is a mainnet one: never shown for testnet
 									val qrImage = remember {
 										if (isPreview) {
 											PreviewData.exampleQRImage
@@ -512,6 +523,22 @@ fun KeyDetailsPublicKeyScreen(
 					}
 				}
 
+				// Zcash network: switching asks again for what is on screen
+				if (isZcash) {
+					ZcashNetworkRow(
+						mainnet = zcashMainnet,
+						enabled = !fvkLoading && !zcashDiversifiedLoading && !zcashTransparentLoading,
+						onChange = { mainnet ->
+							zcashMainnet = mainnet
+							when {
+								showFvk -> requestFvk(zcashAccount.toUInt())
+								showTransparent -> onRequestZcashTransparentAddress(mainnet)
+								else -> onRequestZcashDiversifiedAddress(diversifierIndex.toUInt(), mainnet)
+							}
+						},
+					)
+				}
+
 				// Zcash viewing key: which account (a zafu pocket) the QR carries
 				if (isZcash && showFvk) {
 					Row(
@@ -536,7 +563,7 @@ fun KeyDetailsPublicKeyScreen(
 										val next = clampedZcashAccount(zcashAccount, -1)
 										if (next != zcashAccount) {
 											zcashAccount = next
-											onRequestFvk(next.toUInt())
+											requestFvk(next.toUInt())
 										}
 									}
 									.padding(horizontal = 12.dp, vertical = 10.dp)
@@ -553,7 +580,7 @@ fun KeyDetailsPublicKeyScreen(
 									val next = clampedZcashAccount(zcashAccount, 1)
 									if (next != zcashAccount) {
 										zcashAccount = next
-										onRequestFvk(next.toUInt())
+										requestFvk(next.toUInt())
 									}
 								}
 								.padding(horizontal = 16.dp, vertical = 10.dp)
@@ -580,7 +607,7 @@ fun KeyDetailsPublicKeyScreen(
 									.background(MaterialTheme.colors.pink500)
 									.clickable {
 										diversifierIndex++
-										onRequestZcashDiversifiedAddress(diversifierIndex.toUInt())
+										onRequestZcashDiversifiedAddress(diversifierIndex.toUInt(), zcashMainnet)
 									}
 									.padding(horizontal = 24.dp, vertical = 10.dp)
 							)
@@ -605,7 +632,7 @@ fun KeyDetailsPublicKeyScreen(
 							onCheckedChange = { checked ->
 								showTransparent = checked
 								if (checked && zcashTransparentAddress == null) {
-									onRequestZcashTransparentAddress()
+									onRequestZcashTransparentAddress(zcashMainnet)
 								}
 							},
 							colors = SwitchDefaults.colors(
@@ -917,5 +944,31 @@ private fun PreviewKeyDetailsScreenRoot() {
 		Box(modifier = Modifier.size(350.dp, 700.dp)) {
 			KeyDetailsPublicKeyScreen(mockModel, {}, {},)
 		}
+	}
+}
+
+/** Mainnet or testnet for a Zcash key: testnet is labelled in the warn colour, as on signing. */
+@Composable
+private fun ZcashNetworkRow(mainnet: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.padding(horizontal = 24.dp, vertical = 4.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Text(
+			text = if (mainnet) "Mainnet" else "Testnet",
+			style = SignerTypeface.BodyL,
+			color = if (mainnet) MaterialTheme.colors.primary else MaterialTheme.colors.warn,
+			modifier = Modifier.weight(1f),
+		)
+		Text(
+			text = if (mainnet) "Use testnet" else "Use mainnet",
+			style = SignerTypeface.LabelM,
+			color = MaterialTheme.colors.primary,
+			modifier = Modifier
+				.clickable(enabled = enabled) { onChange(!mainnet) }
+				.padding(horizontal = 12.dp, vertical = 10.dp),
+		)
 	}
 }

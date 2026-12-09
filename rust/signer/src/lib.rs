@@ -5099,8 +5099,12 @@ pub fn module_sign_request(
     payload: &[u8],
     seed_phrase: &str,
     account: u32,
-    mainnet: bool,
-) -> Result<Vec<u8>, ErrorDisplayed> {
+) -> Result<ModuleSigned, ErrorDisplayed> {
+    // The network is the one whose keys authorize the request, never a label:
+    // the request carries no network, and a transaction signed with one
+    // network's keys cannot authorize the other's spends. The screen reports
+    // the network that signed, so testnet is never shown for mainnet.
+    //
     // The phone asks for account 0; a zafu pocket spends from another ZIP 32
     // account. The module refuses an account that authorizes nothing ("wrong
     // account") and a transparent input whose key isn't in the account, so
@@ -5109,28 +5113,59 @@ pub fn module_sign_request(
     // one loaded module for every try: a refusal is a returned error, not a
     // trap, so the instance stays usable (loading it is the slow part)
     let mut rt = module_runtime(module_wasm)?;
-    let mut sign_as = |account: u32| {
+    let mut sign_as = |account: u32, mainnet: bool| {
         rt.sign_request(payload, seed_phrase, account, mainnet)
+            .map(|response| ModuleSigned { response, mainnet })
             .map_err(|e| ErrorDisplayed::Str {
                 s: format!("{e:?}"),
             })
     };
-    // a single shielded request: find the account natively, so the slow
-    // interpreted module signs once. Spends no account of this seed owns go
-    // to the module once too, for its own refusal.
-    if let Some(found) = single_request_pczt(payload)
-        .and_then(|pczt| zcash_spend_account(seed_phrase, &pczt, mainnet, account))
-    {
-        return sign_as(found.unwrap_or(account));
+    // a single shielded request: find the network and account natively, so
+    // the slow interpreted module signs once. Spends no account of this seed
+    // owns, on either network, go to the module once, for its own refusal.
+    if let Some(pczt) = single_request_pczt(payload) {
+        let looked: Vec<_> = NETWORKS
+            .iter()
+            .map(|&mainnet| {
+                (
+                    mainnet,
+                    zcash_spend_account(seed_phrase, &pczt, mainnet, account),
+                )
+            })
+            .collect();
+        if let Some((mainnet, Some(Some(a)))) =
+            looked.iter().find(|(_, f)| matches!(f, Some(Some(_))))
+        {
+            return sign_as(*a, *mainnet);
+        }
+        if looked.iter().any(|(_, f)| f.is_some()) {
+            return sign_as(account, true);
+        }
     }
-    let first = sign_as(account);
-    if first.is_ok() {
-        return first;
+    // transparent only, or a batch: the requested account on each network
+    // first, then the rest, so a testnet request costs one extra refusal
+    let tries = std::iter::once(account)
+        .chain((0..ZCASH_ACCOUNT_SEARCH).filter(|a| *a != account))
+        .flat_map(|a| NETWORKS.iter().map(move |&mainnet| (a, mainnet)));
+    let mut first = None;
+    for (a, mainnet) in tries {
+        match sign_as(a, mainnet) {
+            Ok(signed) => return Ok(signed),
+            Err(e) => {
+                first.get_or_insert(e);
+            }
+        }
     }
-    (0..ZCASH_ACCOUNT_SEARCH)
-        .filter(|a| *a != account)
-        .find_map(|a| sign_as(a).ok())
-        .map_or(first, Ok)
+    Err(first.expect("at least one account is tried"))
+}
+
+/// Mainnet first: it is where nearly every request comes from.
+const NETWORKS: [bool; 2] = [true, false];
+
+/// A module response and the network whose keys signed it.
+pub struct ModuleSigned {
+    pub response: Vec<u8>,
+    pub mainnet: bool,
 }
 
 /// Fountain-decode `ur:zigner-module` protocol-module REQUEST frames back to
@@ -5674,6 +5709,16 @@ mod zcash_pczt_tests {
         (sk, fvk)
     }
 
+    /// The same seed's orchard keys on testnet (ZIP 32 coin type 1).
+    fn testnet_fvk_at(account: u32) -> orchard::keys::FullViewingKey {
+        let seed = db_handling::zcash::bip39_seed(MNEMONIC).expect("seed");
+        let id =
+            <zip32::AccountId as std::convert::TryFrom<u32>>::try_from(account).expect("account");
+        let sk = orchard::keys::SpendingKey::from_zip32_seed(seed.as_bytes(), 1, id)
+            .expect("testnet orchard spending key");
+        orchard::keys::FullViewingKey::from(&sk)
+    }
+
     /// A spendable orchard note owned by the wallet, plus its witness/anchor.
     fn wallet_note(
         fvk: &orchard::keys::FullViewingKey,
@@ -5733,8 +5778,16 @@ mod zcash_pczt_tests {
     /// (zakura-orchard 7.x retired V2 FixedPostNu6_2 building and proving),
     /// while still proposing `TxVersion::V5`.
     fn build_v5_fixture_at(account: u32, redact: bool, prove: bool) -> V5Fixture {
+        build_v5_fixture_for(wallet_keys_at(account).1, redact, prove)
+    }
+
+    /// A V5 send spending a note of `fvk`.
+    fn build_v5_fixture_for(
+        fvk: orchard::keys::FullViewingKey,
+        redact: bool,
+        prove: bool,
+    ) -> V5Fixture {
         let net = params(true);
-        let (_sk, fvk) = wallet_keys_at(account);
         let (note, witness, anchor) = wallet_note(&fvk);
 
         let recipient = fvk.address_at(1u32, orchard::keys::Scope::External);
@@ -6174,15 +6227,44 @@ mod zcash_pczt_tests {
         let fx = build_v5_fixture_at(3, true, false);
         let mut request = vec![0x53, 0x04, 0x05];
         request.extend_from_slice(&fx.pczt);
-        let response = super::module_sign_request(MODULE, &request, MNEMONIC, 0, true)
+        let signed = super::module_sign_request(MODULE, &request, MNEMONIC, 0)
             .expect("the pocket's account signs");
+        assert!(signed.mainnet, "a mainnet spend signs on mainnet");
         assert_eq!(
-            response[2], 0x07,
+            signed.response[2], 0x07,
             "a compact request gets a signatures-only response"
         );
 
         let other = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
-        assert!(super::module_sign_request(MODULE, &request, other, 0, true).is_err());
+        assert!(super::module_sign_request(MODULE, &request, other, 0).is_err());
+    }
+
+    /// Testnet keys (ZIP 32 coin type 1) sign a testnet spend, and the
+    /// response says testnet: the network comes from the keys that own the
+    /// spends, never from a label, so a mainnet spend is never shown as testnet.
+    #[test]
+    fn the_module_signs_a_testnet_request_with_testnet_keys() {
+        const MODULE: &[u8] =
+            include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
+        for account in [0, 2] {
+            let fx = build_v5_fixture_for(testnet_fvk_at(account), true, false);
+            let mut request = vec![0x53, 0x04, 0x05];
+            request.extend_from_slice(&fx.pczt);
+            let pczt = super::single_request_pczt(&request).expect("single request");
+            assert_eq!(
+                super::zcash_spend_account(MNEMONIC, &pczt, true, 0),
+                Some(None),
+                "no mainnet account owns a testnet spend"
+            );
+            assert_eq!(
+                super::zcash_spend_account(MNEMONIC, &pczt, false, 0),
+                Some(Some(account)),
+            );
+            let signed = super::module_sign_request(MODULE, &request, MNEMONIC, 0)
+                .expect("testnet keys sign");
+            assert!(!signed.mainnet, "signed on testnet, and says so");
+            assert_eq!(signed.response[2], 0x07);
+        }
     }
 
     // ── Keystone batch signing (vizor's ur:zcash-sign-batch) ──
@@ -6221,8 +6303,9 @@ mod zcash_pczt_tests {
         assert_eq!(request.request_id, b"swap-1");
         assert_eq!(&request.payload[..3], &[0x53, 0x04, 0x06]);
 
-        let response = super::module_sign_request(MODULE, &request.payload, MNEMONIC, 0, true)
-            .expect("the module signs the batch");
+        let response = super::module_sign_request(MODULE, &request.payload, MNEMONIC, 0)
+            .expect("the module signs the batch")
+            .response;
         let ur_parts = super::encode_ur_zcash_batch_sig_result(
             &response,
             &request.request_id,

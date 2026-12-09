@@ -44,6 +44,13 @@ dictionary ModulePackageInfo {
     sequence<u8> wasm;
 };
 
+// A module response and the network whose keys signed it: the request names
+// no network, so this is what the screen reports.
+dictionary ModuleSigned {
+    sequence<u8> response;
+    boolean mainnet;
+};
+
 dictionary ModulePcztSummary {
     u32 orchard_actions;
     u32 ironwood_actions;
@@ -661,7 +668,8 @@ namespace signer {
     boolean module_self_test([ByRef] sequence<u8> wasm);
 
     [Throws=ErrorDisplayed]
-    sequence<u8> module_sign_request([ByRef] sequence<u8> module_wasm, [ByRef] sequence<u8> payload, [ByRef] string seed_phrase, u32 account, boolean mainnet);
+    // The network is the one whose keys authorize the request (see ModuleSigned).
+    ModuleSigned module_sign_request([ByRef] sequence<u8> module_wasm, [ByRef] sequence<u8> payload, [ByRef] string seed_phrase, u32 account);
 
     // Frame a module sign-response envelope as UR strings for animated QR
     // display (ur:zigner-module). max_fragment_len: 0 = single QR.
