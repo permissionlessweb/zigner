@@ -99,9 +99,9 @@ fun ModulePcztScreen(
 	// where the signer starts looking: it signs as the account the spends
 	// belong to (a zafu pocket), whatever is passed here
 	val accountIndex: UInt = 0u
-	// v1: module #0 signs mainnet PCZTs; the payload prelude carries no
-	// network byte, testnet arrives with a later module slot.
-	val mainnet = true
+	// the request names no network: the kernel signs with the network whose
+	// keys own the spends and reports it, so testnet is never shown for mainnet
+	var signedMainnet by remember { mutableStateOf(true) }
 
 	var payload by remember(payloadHex) {
 		mutableStateOf(runCatching { payloadHex.decodeHex() }.getOrDefault(ByteArray(0)))
@@ -202,14 +202,15 @@ fun ModulePcztScreen(
 									// signatures-only envelope (0x07/0x08) - the Ironwood
 									// QR shrink. Detect it on the main thread for the UI flag.
 									var isCompact: Boolean
+									var onMainnet = true
 									val urParts = withContext(Dispatchers.Default) {
-										val response = ProtocolModule.sign(
+										val (response, mainnet) = ProtocolModule.sign(
 											context = context,
 											payload = payload,
 											seedPhrase = seedPhrase,
 											account = accountIndex,
-											mainnet = mainnet,
 										)
+										onMainnet = mainnet
 										isCompact = response.size > 3 &&
 											(response[2] == 0x07.toByte() || response[2] == 0x08.toByte())
 										// 200-byte fragments keep frames webcam-readable
@@ -234,6 +235,7 @@ fun ModulePcztScreen(
 										}
 									}
 									compactResponse = isCompact
+									signedMainnet = onMainnet
 									// Pre-render bitmaps so the ticker only swaps images.
 									val bitmaps = withContext(Dispatchers.Default) {
 										urParts.map { urString ->
@@ -264,6 +266,15 @@ fun ModulePcztScreen(
 			ModulePcztState.SIGNING -> ModuleCenteredSpinner("Signing...")
 
 			ModulePcztState.DISPLAY_RESPONSE -> {
+				if (!signedMainnet) {
+					// same warn colour as the other testnet labels (TCZcash, TransactionSummaryView)
+					Text(
+						text = "Testnet",
+						style = SignerTypeface.LabelM,
+						color = MaterialTheme.colors.warn,
+						modifier = Modifier.padding(bottom = 4.dp),
+					)
+				}
 				Text(
 					text = "Show this QR to your companion wallet",
 					style = SignerTypeface.LabelM,
