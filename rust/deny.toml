@@ -24,6 +24,15 @@ ignore = [
     "RUSTSEC-2025-0119", # number_prefix
     "RUSTSEC-2024-0436", # paste
     "RUSTSEC-2026-0173", # proc-macro-error2
+    # unmaintained, no maintained release to move to; transitive
+    "RUSTSEC-2026-0543", # chrono
+    "RUSTSEC-2026-0542", # humantime
+    "RUSTSEC-2026-0441", # pin-utils
+    # curve25519-dalek AVX-512 backend scalar multiplication bug. 2.x/3.x/4.x
+    # come in through old dependencies and the fix is 5.1; zigner runs on ARM
+    # phones and never selects the AVX-512 (simd) backend, so the bug cannot
+    # be reached. Drop this when those dependencies move to 5.x.
+    "RUSTSEC-2026-0620",
     "RUSTSEC-2025-0134", # rustls-pemfile
     # rand 0.8 unsound with custom logger; fix is the breaking 0.9 bump
     "RUSTSEC-2026-0097",

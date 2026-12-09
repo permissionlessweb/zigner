@@ -166,7 +166,7 @@ fn nu62_params() -> LocalNetwork {
 /// No Prover run: the Signer role recomputes the sighash from tx effects, so
 /// spend-auth signing does not need the Halo2 proof.
 pub fn build_redacted_v5_send() -> V6Fixture {
-    let params = nu62_params();
+    let params = nu63_params();
     let target_height = BlockHeight::from_u32(100);
 
     let mnemonic = bip39::Mnemonic::parse_in(bip39::Language::English, MNEMONIC).unwrap();
@@ -184,7 +184,8 @@ pub fn build_redacted_v5_send() -> V6Fixture {
         orchard::value::NoteValue::from_raw(note_value),
         rho,
         rseed,
-        orchard::note::NoteVersion::V3,
+        // an Orchard-pool note (V3 is Ironwood's plaintext format)
+        orchard::note::NoteVersion::V2,
     ))
     .expect("test note");
 
@@ -194,11 +195,10 @@ pub fn build_redacted_v5_send() -> V6Fixture {
     let cmx: orchard::note::ExtractedNoteCommitment = note.commitment().into();
     let orchard_anchor = witness.root(cmx);
 
-    // An external orchard recipient (not the wallet's own address).
-    let recipient_sk = orchard::keys::SpendingKey::from_bytes([9u8; 32]).unwrap();
-    let recipient = orchard::keys::FullViewingKey::from(&recipient_sk)
-        .to_ivk(orchard::keys::Scope::External)
-        .address_at(0u32);
+    // The wallet's own address: at NU6.3 the Orchard pool refuses
+    // cross-address outputs, so a V5 Orchard send can only pay itself (as the
+    // signer crate's V5 fixtures do).
+    let recipient = fvk.to_ivk(orchard::keys::Scope::External).address_at(1u32);
 
     // Build the V5/NU6.2 orchard bundle directly: zakura-primitives 7.x
     // retired pre-NU6.3 orchard creation from `Builder::new`, while the signer
@@ -207,26 +207,33 @@ pub fn build_redacted_v5_send() -> V6Fixture {
     let sent = note_value - fee;
     let mut ob = orchard::builder::Builder::new(
         orchard::builder::BundleType::DEFAULT,
-        orchard::bundle::BundleVersion::ironwood_v3(),
-        orchard::bundle::Flags::ENABLED,
+        // An Orchard-pool bundle: an Ironwood one sets the cross-address flag
+        // bit, which an Orchard bundle must never carry, so a V5 transaction
+        // holding one fails to extract (UnexpectedFlagBitsSet). zakura-orchard
+        // 7.x builds Orchard at protocol V3 only (NU6.3), where cross-address
+        // transfers are off - the shape a V5 send at NU6.3 carries.
+        orchard::bundle::BundleVersion::orchard_v3(),
+        orchard::bundle::Flags::CROSS_ADDRESS_DISABLED,
         orchard::Anchor::from(orchard_anchor),
     )
     .expect("orchard builder");
     ob.add_spend(fvk.clone(), note, witness.clone())
         .expect("add orchard spend");
-    ob.add_output(
+    // with cross-address off, the wallet's own output is change
+    ob.add_change_output(
+        fvk.clone(),
         None,
         recipient,
         orchard::value::NoteValue::from_raw(sent),
         [0u8; 512],
     )
-    .expect("add orchard output");
+    .expect("add orchard change output");
     let (bundle, _) = ob.build_for_pczt(test_rng()).expect("build_for_pczt");
 
     let parts = PcztParts {
         params,
         version: TxVersion::V5,
-        consensus_branch_id: zcash_protocol::consensus::BranchId::Nu6_2,
+        consensus_branch_id: zcash_protocol::consensus::BranchId::Nu6_3,
         lock_time: 0,
         expiry_height: target_height + 40,
         transparent: None,
