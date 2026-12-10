@@ -96,37 +96,40 @@ fun KeyDetailsScreenSubgraph(
 			},
 			fvkResult = fvkResult,
 			fvkLoading = fvkLoading,
-			onRequestFvk = { account ->
+			onRequestFvk = { account, mainnet ->
 				scope.launch {
 					fvkLoading = true
 					fvkResult = vm.exportFvk(
 						seedName = model.address.cardBase.seedName,
 						networkLogo = model.networkInfo.networkLogo,
 						accountIndex = account,
-						label = model.address.cardBase.seedName
+						label = model.address.cardBase.seedName,
+						mainnet = mainnet,
 					)
 					fvkLoading = false
 				}
 			},
 			zcashDiversifiedAddress = zcashDiversifiedAddress,
 			zcashDiversifiedLoading = zcashDiversifiedLoading,
-			onRequestZcashDiversifiedAddress = { divIndex ->
+			onRequestZcashDiversifiedAddress = { divIndex, mainnet ->
 				scope.launch {
 					zcashDiversifiedLoading = true
 					zcashDiversifiedAddress = vm.getZcashDiversifiedAddress(
 						seedName = model.address.cardBase.seedName,
 						diversifierIndex = divIndex,
+						mainnet = mainnet,
 					)
 					zcashDiversifiedLoading = false
 				}
 			},
 			zcashTransparentAddress = zcashTransparentAddress,
 			zcashTransparentLoading = zcashTransparentLoading,
-			onRequestZcashTransparentAddress = {
+			onRequestZcashTransparentAddress = { mainnet ->
 				scope.launch {
 					zcashTransparentLoading = true
 					zcashTransparentAddress = vm.getZcashTransparentAddress(
 						seedName = model.address.cardBase.seedName,
+						mainnet = mainnet,
 					)
 					zcashTransparentLoading = false
 				}

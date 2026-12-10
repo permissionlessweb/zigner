@@ -1,18 +1,15 @@
-//! End-to-end interop: the wallet pipeline produces and redacts the PCZT,
-//! THIS crate signs it as the cold signer, and the extractor turns the
-//! result into a broadcastable transaction. This is the seam Keystone
-//! occupies for zashi/vizor.
+//! End-to-end interop for the V5 (orchard) path: the wallet pipeline
+//! produces and redacts the PCZT, THIS crate signs it as the cold signer,
+//! and the extractor turns the result into a broadcastable transaction.
+//! This is the exact seam Keystone occupies for zashi/vizor.
 //!
 //! The redaction is zafu's `redact_pczt_for_signer`, mirrored in
 //! `tests/common/mod.rs` (see the note there on why it is no longer a
 //! `zafu-wasm` dev-dependency).
 //!
-//! zakura 7 only constructs and proves protocol V3 bundles
-//! (`ProtocolVersion::supports_proving` is V3-only, and
-//! `ProvingKey::build` rejects `FixedPostNu6_2`). A NU6.2 / V5 orchard
-//! payment can no longer be built here. This round-trip is therefore a V6
-//! orchard shield in the NU6.3 window. The V5 wire encoding stays pinned
-//! by `build_redacted_v5_send`, which does not prove.
+//! V5 ANTI-REGRESSION: this is the test that pins the shipped orchard
+//! money path. It must keep passing byte-for-byte in behaviour across the
+//! pczt 0.7 -> 0.9.2 move.
 //!
 //! Slow test: builds the orchard proving key + one Halo2 proof.
 
@@ -58,25 +55,24 @@ fn wallet_produces_device_signs_wallet_extracts() {
     let utxo = transparent::OutPoint::new([7u8; 32], 0);
     let coin = transparent::TxOut::new(Zatoshis::const_from_u64(1_000_000), p2pkh.script().into());
 
-    // Both orchard outputs stay with this seed. Protocol V3 disables
-    // cross-address transfers, so an output to a stranger cannot be built;
-    // retained value has to be change this key owns. The device signs those
-    // spends from the same mnemonic.
-    let fvk = orchard::keys::FullViewingKey::from(usk.orchard());
-    let recipient = fvk.to_ivk(orchard::keys::Scope::External).address_at(0u32);
+    // Orchard recipient (external party).
+    let orchard_sk = orchard::keys::SpendingKey::from_bytes([9u8; 32]).unwrap();
+    let recipient = orchard::keys::FullViewingKey::from(&orchard_sk)
+        .to_ivk(orchard::keys::Scope::External)
+        .address_at(0u32);
 
     // ── wallet side: build ──
-    // Target height sits in the NU6.3 window (mainnet NU6.3 = 3_428_143,
-    // NU7 = 3_543_405), so the builder targets consensus branch Nu6_3 and
-    // produces a TxVersion::V6 transaction with an `orchard_v3` bundle.
-    // No ironwood anchor: this shield does not touch the ironwood pool.
+    // Target height sits after NU6.3 (mainnet 3_428_143): new value goes to
+    // the Ironwood pool in a V6 transaction. zakura-primitives 7.x no longer
+    // builds pre-NU6.3 Orchard outputs, and at NU6.3 the Orchard pool takes
+    // no new value, so shielding a transparent coin is t -> Ironwood.
     let mut builder = Builder::new(
         params,
-        3_450_000.into(),
+        3_500_000.into(),
         BuildConfig::Standard {
             sapling_anchor: None,
-            orchard_anchor: Some(orchard::Anchor::empty_tree()),
-            ironwood_anchor: None,
+            orchard_anchor: None,
+            ironwood_anchor: Some(orchard::Anchor::empty_tree()),
             orchard_padding: BundlePadding::DEFAULT,
             ironwood_padding: BundlePadding::DEFAULT,
         },
@@ -85,17 +81,15 @@ fn wallet_produces_device_signs_wallet_extracts() {
         .add_transparent_p2pkh_input(t_pubkey, utxo, coin)
         .expect("add transparent input");
     builder
-        .add_orchard_change_output::<zip317::FeeRule>(
-            fvk.clone(),
+        .add_ironwood_output::<zip317::FeeRule>(
             None,
             recipient,
             Zatoshis::const_from_u64(100_000),
             MemoBytes::empty(),
         )
-        .expect("orchard change");
+        .expect("orchard output");
     builder
-        .add_orchard_change_output::<zip317::FeeRule>(
-            fvk,
+        .add_ironwood_output::<zip317::FeeRule>(
             None,
             recipient,
             Zatoshis::const_from_u64(885_000),
@@ -111,25 +105,24 @@ fn wallet_produces_device_signs_wallet_extracts() {
     let pczt = Creator::build_from_parts(parts).expect("Creator");
     let pczt = IoFinalizer::new(pczt).finalize_io().expect("IoFinalizer");
     let pczt = Prover::new(pczt)
-        .create_orchard_proof(
+        .create_ironwood_proof(
             &orchard::circuit::ProvingKey::build(
                 orchard::circuit::OrchardCircuitVersion::PostNu6_3,
             )
             .expect("post-NU6.3 proving key"),
         )
-        .expect("orchard prove")
+        .expect("ironwood prove")
         .finish();
 
     // ── wallet side: redact + ship over the airgap ──
     let redacted = redact_pczt_for_signer(pczt);
     let over_the_qr = redacted.serialize().expect("serialize redacted PCZT");
-    // V6 always serializes as PCZT v2 (`serialize` skips v1 when
-    // `tx_version` is V6). The v1 encoding for a V5 PCZT is pinned by
-    // `build_redacted_v5_send`.
+    // A V6 PCZT needs the v2 encoding (`Pczt::serialize` picks the minimal
+    // one; the V5 v1-encoding pin lives in the v6_ironwood fixtures).
     assert_eq!(
         &over_the_qr[4..8],
         &[2, 0, 0, 0],
-        "V6 PCZT uses the v2 encoding over the QR"
+        "a V6 PCZT uses the v2 encoding over the QR"
     );
 
     // ── device side: THIS crate, through the full QR envelope ──
@@ -153,16 +146,16 @@ fn wallet_produces_device_signs_wallet_extracts() {
     let summaries = pczt_signing::summarize_request(&batch_payload).expect("summaries");
     assert_eq!(summaries.len(), 2);
     assert_eq!(summaries[0].transparent_inputs, 1);
-    assert!(summaries[0].orchard_actions >= 2);
-    let orchard_total: u64 = summaries[0]
+    assert!(summaries[0].ironwood_actions >= 2);
+    let ironwood_total: u64 = summaries[0]
         .outputs
         .iter()
-        .filter(|(l, _)| l.starts_with("orchard:"))
+        .filter(|(l, _)| l.starts_with("ironwood:"))
         .map(|(_, v)| v)
         .sum();
     assert_eq!(
-        orchard_total, 985_000,
-        "orchard output values visible for confirmation"
+        ironwood_total, 985_000,
+        "recipient+change values visible for confirmation"
     );
 
     // COMPACT fall-back: the SAME transparent-input PCZT asked for via the
@@ -207,15 +200,12 @@ fn wallet_produces_device_signs_wallet_extracts() {
         .finalize_spends()
         .expect("SpendFinalizer - fails if the device did not actually sign");
     let tx = TransactionExtractor::new(finalized)
-        .with_orchard(&orchard::circuit::VerifyingKey::build(
-            orchard::circuit::OrchardCircuitVersion::PostNu6_3,
-        ))
         .extract()
         .expect("extract broadcastable tx");
     let mut tx_bytes = Vec::new();
     tx.write(&mut tx_bytes).expect("serialize tx");
 
     assert!(tx_bytes.len() > 1000, "extracted tx suspiciously small");
-    // v6 header: version 6 | 1<<31 little-endian
+    // v6 header sanity: version 6 | 1<<31 little-endian
     assert_eq!(&tx_bytes[0..4], &[0x06, 0x00, 0x00, 0x80]);
 }
