@@ -184,7 +184,7 @@ pub fn build_redacted_v5_send() -> V6Fixture {
         orchard::value::NoteValue::from_raw(note_value),
         rho,
         rseed,
-        orchard::note::NoteVersion::V3,
+        orchard::note::NoteVersion::V2,
     ))
     .expect("test note");
 
@@ -194,33 +194,34 @@ pub fn build_redacted_v5_send() -> V6Fixture {
     let cmx: orchard::note::ExtractedNoteCommitment = note.commitment().into();
     let orchard_anchor = witness.root(cmx);
 
-    // An external orchard recipient (not the wallet's own address).
-    let recipient_sk = orchard::keys::SpendingKey::from_bytes([9u8; 32]).unwrap();
-    let recipient = orchard::keys::FullViewingKey::from(&recipient_sk)
-        .to_ivk(orchard::keys::Scope::External)
-        .address_at(0u32);
+    // The seed's own external address. A V3 orchard bundle cannot pay a
+    // stranger: cross-address transfers are consensus-disabled, so the
+    // non-zero output has to be change this key owns.
+    let recipient = fvk.to_ivk(orchard::keys::Scope::External).address_at(0u32);
 
-    // Build the V5/NU6.2 orchard bundle directly: zakura-primitives 7.x
-    // retired pre-NU6.3 orchard creation from `Builder::new`, while the signer
-    // still verifies and signs existing V5 PCZTs via `Creator::build_from_parts`.
+    // The 7.x builder only constructs protocol V3 bundles. A V5 NU6.2 slot is
+    // parsed as orchard v2, which rejects the Ironwood flag bit. An orchard v3
+    // bundle with cross-address transfers disabled encodes spends and outputs
+    // with V2 notes, and that is a flag byte the V5 parser accepts.
     let fee = 10_000u64;
     let sent = note_value - fee;
     let mut ob = orchard::builder::Builder::new(
         orchard::builder::BundleType::DEFAULT,
-        orchard::bundle::BundleVersion::ironwood_v3(),
-        orchard::bundle::Flags::ENABLED,
+        orchard::bundle::BundleVersion::orchard_v3(),
+        orchard::bundle::Flags::CROSS_ADDRESS_DISABLED,
         orchard::Anchor::from(orchard_anchor),
     )
     .expect("orchard builder");
     ob.add_spend(fvk.clone(), note, witness.clone())
         .expect("add orchard spend");
-    ob.add_output(
+    ob.add_change_output(
+        fvk.clone(),
         None,
         recipient,
         orchard::value::NoteValue::from_raw(sent),
         [0u8; 512],
     )
-    .expect("add orchard output");
+    .expect("add orchard change");
     let (bundle, _) = ob.build_for_pczt(test_rng()).expect("build_for_pczt");
 
     let parts = PcztParts {
