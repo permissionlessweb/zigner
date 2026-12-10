@@ -1,22 +1,21 @@
 //! Experimental Bonsai signer.
 //!
-//! ZPQ-B2SB-160 (`zpq-blake2-160` 0.4.0-rc.1) is research code. It has no
-//! security proof and no outside review. Do not protect anything of value
-//! with it.
+//! ZPQ-B2SB-160 (`zpq-blake2-160` on GitHub main) is research code. It has
+//! no security proof and no outside review. Do not protect anything of
+//! value with it.
 //!
 //! The `bonsai-pq` feature is off by default. Without it, seed derivation,
-//! message framing, the Zcash script helpers, and the counter still compile.
-//! Signing returns [`BonsaiError::FeatureOff`].
+//! the Zcash script helpers, and the counter still compile. Signing returns
+//! [`BonsaiError::FeatureOff`].
 //!
-//! A signature covers one typed message. The bytes Bonsai signs are
-//! `[context.len() as u8] || context || message`. A transparent Zcash PQ
-//! spend is the message this crate is for.
+//! A signature covers one message under one context. The scheme binds both.
+//! A transparent Zcash PQ spend passes the sighash as the message and
+//! `ZCASH/PQ/OUT/{main,test,regtest}\x00\x01` as the context.
 
 #![forbid(unsafe_code)]
 
 mod counter;
 mod derive;
-mod frame;
 #[cfg(feature = "bonsai-pq")]
 mod sign;
 mod zcash;
@@ -25,7 +24,6 @@ pub use counter::{plan, Reservation, HARD_STOP, WARN_AT};
 #[cfg(not(target_arch = "wasm32"))]
 pub use counter::{read_count, reserve, restore_count};
 pub use derive::{derive_seeds, Seeds, CURVE, PURPOSE, ROLE, SEED_LEN};
-pub use frame::frame;
 pub use zcash::{
     output_pays, receiver_data, script_commitment, single_key_body, single_key_unlock, PqInput,
     ZcashNetwork, BODY_LEN, COMMITMENT_LEN, DIGEST_LEN, MAX_PQ_INPUTS, OP_CHECKPQSIG, PQ_FORMAT,

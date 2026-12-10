@@ -4,7 +4,7 @@
 //! (`Transaction::v7_pq_input_sighash`, SIGHASH_ALL only) and sends it the
 //! way `PqSigningRequest` does: network context, the input's index among PQ
 //! inputs, the 32-byte digest, and the public key. This signer checks the
-//! key, frames the digest with that network's signing context, and returns
+//! key, binds that network's signing context to the digest, and returns
 //! the bare 7812-byte signature. The hash-type byte is not part of it.
 //! The unlock script below is what a builder appends that byte into.
 //!

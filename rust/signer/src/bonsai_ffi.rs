@@ -12,7 +12,7 @@
 
 use crate::ErrorDisplayed;
 
-/// Network whose signing context frames a transparent PQ spend.
+/// Network whose signing context is bound into a transparent PQ spend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BonsaiZcashNetwork {
     Main,
@@ -413,6 +413,12 @@ mod tests {
             ),
             (52, 205, 21, 82)
         );
+        // One part, then the next, every few hundred milliseconds.
+        // QrPlaybackSpeed defaults to 350 and stays inside 60..=700.
+        const PLAYBACK_MS: usize = 350;
+        assert!((200..500).contains(&PLAYBACK_MS));
+        assert!((60..=700).contains(&PLAYBACK_MS));
+        assert!(one_parts.len() * PLAYBACK_MS < 60_000);
         let forty = vec![0x33u8; SIGNATURE_LEN * MAX_PQ_INPUTS];
         let forty_parts = bonsai_pq_signatures_ur(&forty, 200).unwrap();
         assert_eq!(forty_parts.len(), 2032);

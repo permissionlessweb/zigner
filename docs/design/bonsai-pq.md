@@ -1,6 +1,6 @@
 # Bonsai transparent signing
 
-ZPQ-B2SB-160 (`zpq-blake2-160` 0.4.0-rc.1) is research code. It has no security proof and no outside review. Do not protect anything of value with it.
+ZPQ-B2SB-160 (`zpq-blake2-160` on GitHub main, 0.4.0-rc.2) is research code. It has no security proof and no outside review. Do not protect anything of value with it. The crates.io 0.4.0-rc.1 pin is not this signer. Main derives different signing secrets from the same inputs, and a verifier that still checks rc.1 will reject these signatures.
 
 The `bonsai-pq` feature is off unless an experimental debug build asks for it. Signing fails closed without that feature. This note covers a transparent spend. It does not add another protocol.
 
@@ -13,6 +13,10 @@ A Revision 2 unified address that contains this receiver uses the `tu` human-rea
 A format-0 output pays this key when its scheme and commitment equal that receiver. The worked-example commitment is `28e3c0184c4c19c99ba71f135629cc9be25f4ecd0dc8429265e1c6e6cb70012e`.
 
 The signer returns the 33 raw bytes. The hot wallet encodes the unified address.
+
+## Airgap
+
+A signature is 7812 bytes and does not fit in one QR code. Bare signatures, concatenated in PQ-input order, leave as a CBOR byte string under the BC-UR type `ur:zcash-pq-sig`. Fragments are 200 bytes, with the same 1.3× fountain redundancy as a signed PCZT. One signature is 52 parts. The display shifts one part every few hundred milliseconds. The shared playback control defaults to 350 ms and stays inside 60–700 ms.
 
 ## Counter
 
@@ -32,7 +36,7 @@ Vizor does better:
 
 We do better:
 
-- This signer uses `zpq-blake2-160` 0.4.0-rc.1, the scheme the transparent verifier checks. Regular mode, a 40-byte secret, a 20-byte public seed, and the length-prefixed context. The signer does not set a BLAKE2 personalization of its own.
+- This signer follows GitHub main of `zpq-blake2-160`. Regular mode. The 40-byte secret and the 20-byte public seed are the inputs to `from_seed`. The crate binds the context (`0x00`, the length, the context, then the message) and applies its own BLAKE2 personalization. This signer does not pre-frame the sighash.
 - The signing context (`ZCASH/PQ/OUT/{main,test,regtest}\x00\x01`) and the 42-byte body match the outputs draft.
 - The count is durable before the signature exists. A missing count file does not restart at zero.
 - The experimental code is off in a normal build and fails closed.

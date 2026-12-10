@@ -1,12 +1,12 @@
-//! Release one context-framed signature.
+//! Release one signature.
 //!
 //! The counter is written before either signature exists. The two
 //! signatures must match, and the one we would release must verify.
 //! Comparing the two is what catches a fault that still verifies.
 //! `verify` alone does not.
 //!
-//! Every message is framed `[context.len() as u8] || context || message`
-//! before Bonsai sees it. The raw scheme has no context argument.
+//! The scheme binds the context itself (`0x00 || len || context || message`).
+//! Callers pass the raw sighash and the Zcash context. Do not pre-frame.
 
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
@@ -20,7 +20,6 @@ const _: () = assert!(PUBLIC_KEY_LEN == zpq_blake2_160::PUBLIC_KEY_BYTES);
 #[cfg(not(target_arch = "wasm32"))]
 use crate::counter::reserve;
 use crate::derive::{derive_seeds, Seeds};
-use crate::frame::frame;
 use crate::zcash::{PqInput, ZcashNetwork, MAX_PQ_INPUTS};
 use crate::{BonsaiError, PUBLIC_KEY_LEN, SIGNATURE_LEN};
 
@@ -38,10 +37,7 @@ pub fn public_key(bip39_seed: &[u8], index: u32) -> Result<[u8; PUBLIC_KEY_LEN],
 }
 
 pub fn verify(public_key: &[u8], message: &[u8], context: &[u8], signature: &[u8]) -> bool {
-    let Ok(framed) = frame(context, message) else {
-        return false;
-    };
-    zpq_verify(public_key, &framed, signature)
+    zpq_verify(public_key, message, context, signature)
 }
 
 /// Sign each input whose public key is the derived key. Indices must be
@@ -103,15 +99,28 @@ fn signing_key(seeds: &Seeds) -> SigningKey {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn sign_error(err: zpq_blake2_160::Error) -> BonsaiError {
+    match err {
+        zpq_blake2_160::Error::ContextTooLong => BonsaiError::BadInput("context"),
+        _ => BonsaiError::BadInput("sign"),
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn release(
     key: &SigningKey,
     message: &[u8],
     context: &[u8],
 ) -> Result<[u8; SIGNATURE_LEN], BonsaiError> {
-    let framed = frame(context, message)?;
-    let mut first = key.sign(&framed);
-    let mut second = key.sign(&framed);
-    let ok = first == second && zpq_verify(&key.public_key(), &framed, &first);
+    let mut first = key.sign(message, context).map_err(sign_error)?;
+    let mut second = match key.sign(message, context) {
+        Ok(signature) => signature,
+        Err(err) => {
+            first.zeroize();
+            return Err(sign_error(err));
+        }
+    };
+    let ok = first == second && zpq_verify(&key.public_key(), message, context, &first);
     second.zeroize();
     if !ok {
         first.zeroize();
@@ -150,6 +159,12 @@ mod tests {
             .unwrap()
             .as_nanos();
         std::env::temp_dir().join(format!("bonsai-pq-sign-{n}"))
+    }
+
+    #[test]
+    fn a_context_longer_than_255_does_not_verify() {
+        assert!(!verify(&[0; 40], b"m", &[1; 256], &[0; SIGNATURE_LEN]));
+        assert!(!verify(&[0; 40], b"m", &[1; 22], &[0; 8]));
     }
 
     #[test]

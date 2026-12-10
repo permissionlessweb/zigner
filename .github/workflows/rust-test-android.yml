@@ -63,3 +63,10 @@ jobs:
           cargo nextest run --retries 2 --locked
           cargo nextest run --no-default-features --features active --retries 2 --locked
           cargo nextest run --no-default-features --retries 2 --locked
+
+      - name: cargo nextest bonsai
+        run: |
+          cd rust
+          CARGO_PROFILE_TEST_OPT_LEVEL=3 cargo nextest run -p signer --features bonsai-pq --retries 2 --locked -E 'test(/bonsai_ffi/)'
+          cargo test --manifest-path bonsai_pq/Cargo.toml --locked
+          CARGO_PROFILE_TEST_OPT_LEVEL=3 cargo test --manifest-path bonsai_pq/Cargo.toml --features bonsai-pq --locked

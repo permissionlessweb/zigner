@@ -16,11 +16,12 @@ license = "Apache-2.0"
 hmac = "0.12"
 sha2 = { version = "0.10", default-features = false }
 zeroize = { version = "1.8", default-features = false }
-# crates.io 0.4.0-rc.1, the release Zakura's transparent verifier links.
-# No security proof and no outside review. Do not protect anything of
-# value with it. `sign` is the signer. `std` is the same parallel keygen
-# the verifier's signing wrapper uses. `trace` stays off.
-zpq-blake2-160 = { version = "=0.4.0-rc.1", default-features = false, features = ["sign", "std"], optional = true }
+# GitHub main, package at the repository root. Not the crates.io release:
+# main is 0.4.0-rc.2 and derives different signing secrets from the same
+# inputs. No security proof and no outside review. Do not protect anything
+# of value with it. `sign` is the signer. `std` is the parallel keygen.
+# `trace` stays off.
+zpq-blake2-160 = { git = "https://github.com/valargroup/bonsai", branch = "main", default-features = false, features = ["sign", "std"], optional = true }
 
 [features]
 default = []

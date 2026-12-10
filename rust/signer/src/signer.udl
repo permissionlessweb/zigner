@@ -775,7 +775,7 @@ namespace signer {
     // Experimental Bonsai. Signing fails closed unless bonsai-pq is compiled in.
     // PQ spends are the transparent Zcash path.
     // bonsai_pq_signatures_ur is the signed-PCZT fountain (1.3x) under ur:zcash-pq-sig.
-    // bonsai_verify frames `message` with the caller-supplied `context`.
+    // bonsai_verify passes the message and the caller-supplied context through.
     boolean bonsai_pq_available();
     u64 bonsai_hard_stop();
     u64 bonsai_warn_at();
