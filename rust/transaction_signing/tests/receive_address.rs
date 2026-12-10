@@ -47,7 +47,7 @@ fn zcash_shown_address_is_the_exported_ufvk_default() {
                 seed, account, true,
             )
             .unwrap();
-            let (_, ufvk) = Ufvk::decode(&ufvk).unwrap();
+            let (_, _, ufvk) = Ufvk::decode(&ufvk).unwrap();
             let fvk = ufvk
                 .items()
                 .into_iter()
@@ -66,7 +66,7 @@ fn zcash_shown_address_is_the_exported_ufvk_default() {
                 true,
             )
             .unwrap();
-            let (_, shown) = Address::decode(&shown).unwrap();
+            let (_, _, shown) = Address::decode(&shown).unwrap();
             let shown = shown
                 .items()
                 .into_iter()
