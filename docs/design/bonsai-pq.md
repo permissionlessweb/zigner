@@ -2,7 +2,7 @@
 
 ZPQ-B2SB-160 (`zpq-blake2-160` on GitHub main, 0.4.0-rc.2) is research code. It has no security proof and no outside review. Do not protect anything of value with it. The crates.io 0.4.0-rc.1 pin is not this signer. Main derives different signing secrets from the same inputs, and a verifier that still checks rc.1 will reject these signatures.
 
-The `bonsai-pq` feature is off unless an experimental debug build asks for it. Signing fails closed without that feature. This note covers a transparent spend. It does not add another protocol.
+The signer enables `bonsai-pq` by default. A normal wallet build, including release, derives NU8 testnet keys with it. `--no-default-features` fails closed and does not link the scheme. This note covers that testnet key and a transparent spend. It does not add another protocol.
 
 ## Address and receive
 
@@ -12,7 +12,7 @@ A Revision 2 unified address that contains this receiver uses the `tu` human-rea
 
 A format-0 output pays this key when its scheme and commitment equal that receiver. The worked-example commitment is `28e3c0184c4c19c99ba71f135629cc9be25f4ecd0dc8429265e1c6e6cb70012e`.
 
-The signer returns the 33 raw bytes. The hot wallet encodes the unified address.
+The testnet key screen encodes the Revision 2 `tutest` string from this receiver and shows it when the wallet key is for testnet. Mainnet receive stays the shielded address and the t1 key. `bonsai_receiver` still returns the 33 raw bytes.
 
 ## Airgap
 
@@ -39,7 +39,7 @@ We do better:
 - This signer follows GitHub main of `zpq-blake2-160`. Regular mode. The 40-byte secret and the 20-byte public seed are the inputs to `from_seed`. The crate binds the context (`0x00`, the length, the context, then the message) and applies its own BLAKE2 personalization. This signer does not pre-frame the sighash.
 - The signing context (`ZCASH/PQ/OUT/{main,test,regtest}\x00\x01`) and the 42-byte body match the outputs draft.
 - The count is durable before the signature exists. A missing count file does not restart at zero.
-- The experimental code is off in a normal build and fails closed.
+- A normal wallet build includes the scheme. A build without the feature fails closed.
 
 Adopted here:
 

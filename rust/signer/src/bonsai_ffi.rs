@@ -1,8 +1,9 @@
-//! Experimental Bonsai entry points.
+//! Bonsai entry points for NU8 testnet wallet keys and transparent spends.
 //!
-//! The UDL functions exist in every build. Without the `bonsai-pq` feature
-//! they fail closed and do not link ZPQ-B2SB-160. The three 20-byte seeds
-//! stay inside the crate and are wiped there. Callers pass the BIP-39 seed.
+//! The signer enables `bonsai-pq` by default. The UDL functions exist in
+//! every build. Without that feature they fail closed and do not link
+//! ZPQ-B2SB-160. The three 20-byte seeds stay inside the crate and are
+//! wiped there. Callers pass the BIP-39 seed.
 //!
 //! PQ spend signatures leave the device as a BC-UR fountain, the same
 //! encoder and 1.3× redundancy as a signed Zcash PCZT. The UR type is
@@ -115,7 +116,7 @@ pub fn bonsai_restore_count(counter_dir: &str, floor: u64) -> Result<u64, ErrorD
 }
 
 /// 33-byte unified-address receiver: scheme `0x01`, then SHA-256 of the body.
-/// Encoding the `tu` string is the hot wallet's job. This does not sign.
+/// This does not sign. The testnet wallet key encodes it as `tutest`.
 pub fn bonsai_receiver(public_key: &[u8]) -> Result<Vec<u8>, ErrorDisplayed> {
     #[cfg(feature = "bonsai-pq")]
     {
@@ -127,6 +128,45 @@ pub fn bonsai_receiver(public_key: &[u8]) -> Result<Vec<u8>, ErrorDisplayed> {
         let _ = public_key;
         Err(feature_off())
     }
+}
+
+/// NU8 testnet wallet key. Revision 2 `tutest` address for Bonsai index
+/// `m/1009'/2'/{index}'`. This does not produce a mainnet `tu` address.
+pub fn bonsai_testnet_address(seed_phrase: &str, index: u32) -> Result<String, ErrorDisplayed> {
+    #[cfg(feature = "bonsai-pq")]
+    {
+        let seed =
+            db_handling::zcash::bip39_seed(seed_phrase).map_err(|e| ErrorDisplayed::Str {
+                s: format!("Failed to derive Bonsai key: {e}"),
+            })?;
+        let pk = bonsai_pq::public_key(seed.as_bytes(), index).map_err(displayed)?;
+        encode_bonsai_lookup(&pk, false)
+    }
+    #[cfg(not(feature = "bonsai-pq"))]
+    {
+        let _ = (seed_phrase, index);
+        Err(feature_off())
+    }
+}
+
+/// Revision 2 lookup string for one Bonsai key. Testnet is `tutest`.
+/// The `tu` string is covered by tests; the wallet key screen does not ask for it.
+#[cfg(feature = "bonsai-pq")]
+fn encode_bonsai_lookup(public_key: &[u8], mainnet: bool) -> Result<String, ErrorDisplayed> {
+    let key = copy_array(public_key, "public key")?;
+    let receiver = bonsai_pq::receiver_data(&key);
+    let mut commitment = [0u8; 32];
+    commitment.copy_from_slice(&receiver[1..]);
+    let network = if mainnet {
+        zcash_protocol::consensus::NetworkType::Main
+    } else {
+        zcash_protocol::consensus::NetworkType::Test
+    };
+    Ok(zcash_address::unified::pq_lookup::encode(
+        network,
+        zcash_address::unified::PqScheme::Bonsai,
+        commitment,
+    ))
 }
 
 pub fn bonsai_verify(public_key: &[u8], message: &[u8], context: &[u8], signature: &[u8]) -> bool {
@@ -305,6 +345,12 @@ mod tests {
             ErrorDisplayed::Str { s } => assert_eq!(s, FEATURE_OFF),
             other => panic!("unexpected {:?}", other),
         }
+        let err = bonsai_testnet_address("abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about", 0)
+            .unwrap_err();
+        match err {
+            ErrorDisplayed::Str { s } => assert_eq!(s, FEATURE_OFF),
+            other => panic!("unexpected {:?}", other),
+        }
         assert!(!bonsai_verify_pq_spend(
             &[0; 40],
             BonsaiZcashNetwork::Main,
@@ -425,6 +471,50 @@ mod tests {
         assert_eq!(unwrap_ur(&forty_parts), forty);
         assert!(bonsai_pq_signatures_ur(&[], 200).is_err());
         assert!(bonsai_pq_signatures_ur(&[0; SIGNATURE_LEN - 1], 200).is_err());
+    }
+
+    /// ZIP worked example. The wallet key screen encodes this commitment as `tutest`.
+    #[cfg(feature = "bonsai-pq")]
+    #[test]
+    fn zip_key_encodes_a_tutest_lookup() {
+        const ZIP_BODY: &str =
+            "28c7dafd90b356690c2fc2e5f89bbe5174172acde077a719deace0852d8a65eec1bbb72d4c40759d07ba";
+        const ZIP_COMMITMENT: &str =
+            "28e3c0184c4c19c99ba71f135629cc9be25f4ecd0dc8429265e1c6e6cb70012e";
+        let body = hex::decode(ZIP_BODY).unwrap();
+        let mut key = [0u8; 40];
+        key.copy_from_slice(&body[1..41]);
+        let address = encode_bonsai_lookup(&key, false).unwrap();
+        assert!(address.starts_with("tutest1"), "{}", address);
+        let parsed = zcash_address::unified::pq_lookup::parse(
+            &address,
+            zcash_protocol::consensus::NetworkType::Test,
+        )
+        .unwrap();
+        assert_eq!(parsed.scheme(), zcash_address::unified::PqScheme::Bonsai);
+        assert_eq!(parsed.canonical(), address);
+        assert_eq!(hex::encode(parsed.commitment()), ZIP_COMMITMENT);
+        let mainnet = encode_bonsai_lookup(&key, true).unwrap();
+        assert!(mainnet.starts_with("tu1"), "{}", mainnet);
+        assert!(!mainnet.contains("tutest"));
+    }
+
+    #[cfg(feature = "bonsai-pq")]
+    #[test]
+    fn testnet_wallet_key_is_the_derived_tutest_address() {
+        let phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        let seed = db_handling::zcash::bip39_seed(phrase).unwrap();
+        let pk = bonsai_pq::public_key(seed.as_bytes(), 0).unwrap();
+        let expected = encode_bonsai_lookup(&pk, false).unwrap();
+        let address = bonsai_testnet_address(phrase, 0).unwrap();
+        assert_eq!(address, expected);
+        assert!(address.starts_with("tutest1"), "{}", address);
+        let parsed = zcash_address::unified::pq_lookup::parse(
+            &address,
+            zcash_protocol::consensus::NetworkType::Test,
+        )
+        .unwrap();
+        assert_eq!(parsed.commitment(), &bonsai_pq::script_commitment(&pk));
     }
 
     fn unwrap_ur(parts: &[String]) -> Vec<u8> {

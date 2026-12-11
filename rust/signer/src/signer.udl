@@ -780,7 +780,8 @@ namespace signer {
     [Throws=ErrorDisplayed]
     MKeysNew keys_by_seed_name([ByRef] string seed_name);
 
-    // Experimental Bonsai. Signing fails closed unless bonsai-pq is compiled in.
+    // Bonsai, on by default. NU8 testnet wallet keys are tutest addresses.
+    // Signing fails closed only when the crate is built without bonsai-pq.
     // PQ spends are the transparent Zcash path.
     // bonsai_pq_signatures_ur is the signed-PCZT fountain (1.3x) under ur:zcash-pq-sig.
     // bonsai_verify passes the message and the caller-supplied context through.
@@ -950,7 +951,8 @@ namespace signer {
     [Throws=ErrorDisplayed]
     string get_zcash_diversified_address([ByRef] string seed_phrase, u32 account_index, u32 diversifier_index, boolean mainnet);
 
-    // Get the transparent (t-address) for a Zcash account
+    // Transparent wallet key. Mainnet is a t1 address. Testnet is the NU8
+    // Bonsai tutest address for that account.
     [Throws=ErrorDisplayed]
     string get_zcash_transparent_address([ByRef] string seed_phrase, u32 account, boolean mainnet);
 

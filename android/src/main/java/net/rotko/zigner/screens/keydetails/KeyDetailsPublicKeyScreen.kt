@@ -147,7 +147,8 @@ fun KeyDetailsPublicKeyScreen(
 	var zcashAccount by remember { mutableIntStateOf(0) }
 	var showTransparent by remember { mutableStateOf(false) }
 	// Zcash network the connect code and addresses are for: the same seed
-	// gives other keys on testnet (ZIP 32 coin type 1)
+	// gives other keys on testnet (ZIP 32 coin type 1). Testnet receive
+	// shows the NU8 Bonsai address.
 	var zcashMainnet by remember { mutableStateOf(true) }
 	// the network the viewing-key QR on hand was made for
 	var fvkMainnet by remember { mutableStateOf(true) }
@@ -435,7 +436,13 @@ fun KeyDetailsPublicKeyScreen(
 							modifier = Modifier
 								.clip(RectangleShape)
 								.background(if (!showFvk) selectedBg else unselectedBg)
-								.clickable { showFvk = false }
+								.clickable {
+									showFvk = false
+									if (isZcash && !zcashMainnet) {
+										showTransparent = true
+										onRequestZcashTransparentAddress(false)
+									}
+								}
 								.padding(horizontal = 24.dp, vertical = 10.dp)
 						)
 					}
@@ -530,6 +537,10 @@ fun KeyDetailsPublicKeyScreen(
 						enabled = !fvkLoading && !zcashDiversifiedLoading && !zcashTransparentLoading,
 						onChange = { mainnet ->
 							zcashMainnet = mainnet
+							if (!showFvk) {
+								// Testnet receive is the Bonsai key. Mainnet receive stays shielded.
+								showTransparent = !mainnet
+							}
 							when {
 								showFvk -> requestFvk(zcashAccount.toUInt())
 								showTransparent -> onRequestZcashTransparentAddress(mainnet)
@@ -622,7 +633,7 @@ fun KeyDetailsPublicKeyScreen(
 						verticalAlignment = Alignment.CenterVertically,
 					) {
 						Text(
-							text = "Transparent address",
+							text = if (zcashMainnet) "Transparent address" else "Bonsai address",
 							style = SignerTypeface.BodyL,
 							color = MaterialTheme.colors.primary,
 							modifier = Modifier.weight(1f)
@@ -631,8 +642,10 @@ fun KeyDetailsPublicKeyScreen(
 							checked = showTransparent,
 							onCheckedChange = { checked ->
 								showTransparent = checked
-								if (checked && zcashTransparentAddress == null) {
+								if (checked) {
 									onRequestZcashTransparentAddress(zcashMainnet)
+								} else {
+									onRequestZcashDiversifiedAddress(diversifierIndex.toUInt(), zcashMainnet)
 								}
 							},
 							colors = SwitchDefaults.colors(
@@ -662,7 +675,11 @@ fun KeyDetailsPublicKeyScreen(
 									.padding(end = 4.dp)
 							)
 							Text(
-								text = "Transparent addresses offer no privacy. Use only for exchange compatibility.",
+								text = if (zcashMainnet) {
+									"Transparent addresses offer no privacy. Use only for exchange compatibility."
+								} else {
+									"NU8 testnet Bonsai address. Transparent: it offers no privacy."
+								},
 								style = SignerTypeface.CaptionM,
 								color = MaterialTheme.colors.primary,
 							)

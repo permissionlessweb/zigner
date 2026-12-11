@@ -74,8 +74,9 @@ transaction_parsing = { path = "../transaction_parsing", features = ["penumbra"]
 transaction_signing = { path = "../transaction_signing", features = ["penumbra", "zcash", "cosmos"] }
 parser = { path = "../parser" }
 qrcode_static = { path = "../qrcode_static" }
-# Experimental ZPQ-B2SB-160 signer. Off unless the bonsai-pq feature is
-# requested. The crate is workspace-excluded and keeps its own lockfile.
+# ZPQ-B2SB-160. On in a normal build: NU8 testnet wallet keys use it.
+# The crate stays workspace-excluded and keeps its own lockfile.
+# `--no-default-features` leaves the entry points fail-closed.
 bonsai_pq = { path = "../bonsai_pq", optional = true, default-features = false }
 
 [target.'cfg(all(not(target_os = "android"), not(target_os = "ios")))'.dependencies]
@@ -111,7 +112,7 @@ generate_message = {path = "../generate_message"}
 uniffi_build = { version = "0.22.0", features = ["builtin-bindgen"] }
 
 [features]
-default = []
+default = ["bonsai-pq"]
 bonsai-pq = ["dep:bonsai_pq", "bonsai_pq/bonsai-pq"]
 
 [lib]

@@ -2,14 +2,14 @@
 name = "bonsai_pq"
 version = "0.1.0"
 edition = "2021"
-description = "Experimental Bonsai (ZPQ-B2SB-160) signer for Zigner"
+description = "Bonsai (ZPQ-B2SB-160) signer for Zigner testnet wallet keys"
 publish = false
 license = "Apache-2.0"
 
-# Detached from the parent workspace, same as pq_hybrid. The default zigner
-# build does not link this crate. `sha2` 0.10 and `zeroize` 1.8 already
-# resolve in the parent; the exclusion is the off-by-default boundary, not
-# a digest conflict.
+# Detached from the parent workspace, same as pq_hybrid, so this package
+# keeps its own lockfile. The signer default feature links it. `sha2` 0.10
+# and `zeroize` 1.8 already resolve in the parent. The exclusion is not a
+# digest conflict.
 [workspace]
 
 [dependencies]

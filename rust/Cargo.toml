@@ -31,9 +31,9 @@ members = [
 # excluded lets it resolve on its own lockfile and leaves the current build
 # untouched. Merging it back in requires the zcash stack to move off the
 # pre-release digest pin (or an ml-dsa build on the signature v2 line).
-# bonsai_pq is excluded the same way (off by default, own lockfile). Its
-# sha2 0.10 and zeroize 1.8 line already resolves here. The exclusion keeps
-# a default build from linking ZPQ-B2SB-160.
+# bonsai_pq stays excluded so a standalone build keeps its own lockfile.
+# sha2 0.10 and zeroize 1.8 already resolve here. The signer default
+# feature links it; that is the NU8 testnet wallet key, not an extra mode.
 exclude = ["pq_hybrid", "bonsai_pq"]
 
 # Shared crates — single source of truth across zcli/zafu/zigner
@@ -54,3 +54,12 @@ zoda-vss = { git = "https://github.com/rotkonetworks/zcli.git", rev = "fb73a1632
 # a reversed slice range. It was found by reading the code, and release builds
 # would have wrapped silently either way.
 overflow-checks = true
+
+# Keygen is hundreds of thousands of hashes. The crate's own test profile
+# does not apply when the workspace builds it, so pin it here. Otherwise a
+# default `cargo test` runs the signer feature unoptimized.
+[profile.test.package.bonsai_pq]
+opt-level = 3
+
+[profile.test.package.zpq-blake2-160]
+opt-level = 3

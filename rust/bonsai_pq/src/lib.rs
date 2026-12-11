@@ -1,12 +1,12 @@
-//! Experimental Bonsai signer.
+//! Bonsai signer for NU8 testnet wallet keys.
 //!
 //! ZPQ-B2SB-160 (`zpq-blake2-160` on GitHub main) is research code. It has
 //! no security proof and no outside review. Do not protect anything of
 //! value with it.
 //!
-//! The `bonsai-pq` feature is off by default. Without it, seed derivation,
-//! the Zcash script helpers, and the counter still compile. Signing returns
-//! [`BonsaiError::FeatureOff`].
+//! The signer crate enables `bonsai-pq` by default. Built alone, this crate
+//! leaves the feature off: seed derivation, the Zcash script helpers, and
+//! the counter still compile, and signing returns [`BonsaiError::FeatureOff`].
 //!
 //! A signature covers one message under one context. The scheme binds both.
 //! A transparent Zcash PQ spend passes the sighash as the message and

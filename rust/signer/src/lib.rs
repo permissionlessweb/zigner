@@ -1921,16 +1921,22 @@ fn get_zcash_diversified_address(
     Ok(osk.get_address_at(diversifier_index, mainnet))
 }
 
-/// Get the transparent (t-address) for a Zcash account.
+/// Transparent wallet key for one account.
 ///
-/// Returns a t1... (mainnet) or tm... (testnet) P2PKH address.
-/// Uses BIP44 path: m/44'/133'/account'/0/0
+/// Mainnet is the BIP44 t1 P2PKH address (`m/44'/133'/account'/0/0`).
+/// Testnet is the NU8 Bonsai key at `m/1009'/2'/{account}'`, encoded as a
+/// Revision 2 `tutest` address. That is the testnet wallet key, not a
+/// separate mode.
 fn get_zcash_transparent_address(
     seed_phrase: &str,
     account: u32,
     mainnet: bool,
 ) -> Result<String, ErrorDisplayed> {
     use transaction_signing::zcash::{derive_transparent_address, TransparentSpendingKey};
+
+    if !mainnet {
+        return bonsai_ffi::bonsai_testnet_address(seed_phrase, account);
+    }
 
     let tsk =
         TransparentSpendingKey::from_seed_phrase(seed_phrase, account, 0, 0).map_err(|e| {
@@ -1942,6 +1948,37 @@ fn get_zcash_transparent_address(
     derive_transparent_address(&tsk, mainnet).map_err(|e| ErrorDisplayed::Str {
         s: format!("Failed to derive transparent address: {e}"),
     })
+}
+
+#[cfg(test)]
+mod zcash_transparent_keys {
+    use super::*;
+
+    const PHRASE: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+
+    #[test]
+    fn mainnet_transparent_key_stays_t1() {
+        let address = get_zcash_transparent_address(PHRASE, 0, true).unwrap();
+        assert!(address.starts_with("t1"), "{}", address);
+    }
+
+    #[cfg(feature = "bonsai-pq")]
+    #[test]
+    fn testnet_transparent_key_is_tutest_not_tm() {
+        let address = get_zcash_transparent_address(PHRASE, 0, false).unwrap();
+        assert!(address.starts_with("tutest1"), "{}", address);
+        assert!(!address.starts_with("tm"));
+    }
+
+    #[cfg(not(feature = "bonsai-pq"))]
+    #[test]
+    fn testnet_transparent_key_fails_closed_without_bonsai() {
+        let err = get_zcash_transparent_address(PHRASE, 0, false).unwrap_err();
+        match err {
+            ErrorDisplayed::Str { s } => assert!(s.contains("not compiled in"), "{}", s),
+            other => panic!("unexpected {:?}", other),
+        }
+    }
 }
 
 // ============================================================================
