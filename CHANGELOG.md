@@ -2,7 +2,19 @@
 
 All notable changes to zigner are documented in this file.
 
-## Unreleased
+## 0.18.0 - 2026-12-12
+
+Minor. Zcash testnet signing, on top of 0.17.0's NU8 support.
+
+### Zcash
+
+- **Testnet.** A signing request built with testnet keys is signed with
+  testnet keys; the device tells which network from the keys that own the
+  spends, and the response is marked "Testnet". Key details can export the
+  testnet viewing key and address. Mainnet behaviour is unchanged.
+- **NU8** (branch `0x42e13092`, from 0.17.0) is verified on live testnet,
+  which activated NU8 at height 4,726,000: v5 and v6 transactions on the
+  NU8 branch are mined.
 
 ### Fixes
 
