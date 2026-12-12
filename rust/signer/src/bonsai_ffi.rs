@@ -37,7 +37,11 @@ pub struct BonsaiPqSignatures {
     pub budget_warning: bool,
 }
 
+#[cfg(feature = "bonsai-pq")]
+use bonsai_pq::{MAX_PQ_INPUTS, SIGNATURE_LEN};
+#[cfg(not(feature = "bonsai-pq"))]
 const SIGNATURE_LEN: usize = 7812;
+#[cfg(not(feature = "bonsai-pq"))]
 const MAX_PQ_INPUTS: usize = 40;
 const PQ_SIG_UR: &str = "zcash-pq-sig";
 
@@ -154,9 +158,7 @@ pub fn bonsai_testnet_address(seed_phrase: &str, index: u32) -> Result<String, E
 #[cfg(feature = "bonsai-pq")]
 fn encode_bonsai_lookup(public_key: &[u8], mainnet: bool) -> Result<String, ErrorDisplayed> {
     let key = copy_array(public_key, "public key")?;
-    let receiver = bonsai_pq::receiver_data(&key);
-    let mut commitment = [0u8; 32];
-    commitment.copy_from_slice(&receiver[1..]);
+    let commitment = bonsai_pq::script_commitment(&key);
     let network = if mainnet {
         zcash_protocol::consensus::NetworkType::Main
     } else {
@@ -320,6 +322,27 @@ mod tests {
         assert_eq!(bonsai_warn_at(), 1 << 19);
     }
 
+    /// The three spend contexts live in `zakura-transparent`. This crate's
+    /// network enum must return those bytes, not a second copy that can drift.
+    #[cfg(feature = "bonsai-pq")]
+    #[test]
+    fn signing_contexts_match_zakura_transparent() {
+        use zcash_protocol::consensus::NetworkType;
+        use zcash_transparent::pq::output::signing_context;
+        use zcash_transparent::pq::ParameterSet;
+
+        for (ours, network) in [
+            (bonsai_pq::ZcashNetwork::Main, NetworkType::Main),
+            (bonsai_pq::ZcashNetwork::Test, NetworkType::Test),
+            (bonsai_pq::ZcashNetwork::Regtest, NetworkType::Regtest),
+        ] {
+            assert_eq!(
+                ours.signing_context(),
+                signing_context(network, ParameterSet::Bonsai)
+            );
+        }
+    }
+
     #[cfg(not(feature = "bonsai-pq"))]
     #[test]
     fn feature_off_fails_closed() {
@@ -432,11 +455,6 @@ mod tests {
 
     #[test]
     fn pq_signatures_use_the_pczt_fountain() {
-        #[cfg(feature = "bonsai-pq")]
-        {
-            assert_eq!(SIGNATURE_LEN, bonsai_pq::SIGNATURE_LEN);
-            assert_eq!(MAX_PQ_INPUTS, bonsai_pq::MAX_PQ_INPUTS);
-        }
         let one = vec![0x11u8; SIGNATURE_LEN];
         let four = vec![0x22u8; SIGNATURE_LEN * 4];
         let one_parts = bonsai_pq_signatures_ur(&one, 200).unwrap();

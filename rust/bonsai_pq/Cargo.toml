@@ -16,6 +16,11 @@ license = "Apache-2.0"
 hmac = "0.12"
 sha2 = { version = "0.10", default-features = false }
 zeroize = { version = "1.8", default-features = false }
+# Same pins as the signer. Scheme, format, typecode, and commitment length
+# come from the address crate. The PQ opcode and SIGHASH_ALL come from the
+# script crate. Neither crate is the signature scheme.
+zcash_address = { package = "zakura-address", version = "=7.0.0-alpha.2", default-features = false }
+zcash_script = { package = "zakura-zcash-script", version = "=0.0.4-alpha.2", default-features = false }
 # GitHub main, package at the repository root. Not the crates.io release:
 # main is 0.4.0-rc.2 and derives different signing secrets from the same
 # inputs. No security proof and no outside review. Do not protect anything

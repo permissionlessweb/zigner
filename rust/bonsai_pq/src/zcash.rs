@@ -11,26 +11,29 @@
 //! Signing contexts are `output::signing_context` for Bonsai:
 //! `ZCASH/PQ/OUT/main\x00\x01`, `.../test\x00\x01`, `.../regtest\x00\x01`.
 
+use zcash_address::unified::PqScheme;
+pub use zcash_script::pq::{OP_CHECKPQSIG, SIGHASH_ALL};
+
 use crate::{BonsaiError, PUBLIC_KEY_LEN, SIGNATURE_LEN};
 
 /// Same cap as a Keystone `zcash-sign-batch` (1..=40). Not a consensus rule.
 pub const MAX_PQ_INPUTS: usize = 40;
 
 pub const DIGEST_LEN: usize = 32;
-pub const COMMITMENT_LEN: usize = 32;
 /// Format byte of a PQ output. The unified-address typecode implies this.
-pub const PQ_FORMAT: u8 = 0;
+pub const PQ_FORMAT: u8 = PqScheme::Bonsai.format();
 /// Scheme byte of a Bonsai single-key body. Unknown schemes stay payable.
-pub const PQ_SCHEME_BONSAI: u8 = 1;
+pub const PQ_SCHEME_BONSAI: u8 = PqScheme::Bonsai.scheme();
 /// Provisional ZIP 316 typecode for a format-0 PQ receiver. `tu` prefix only.
-pub const UA_TYPECODE: u8 = 0x04;
+pub const UA_TYPECODE: u8 = {
+    let code = PqScheme::Bonsai.typecode();
+    assert!(code <= 0xff);
+    code as u8
+};
+pub const COMMITMENT_LEN: usize = PqScheme::Bonsai.commitment_bytes();
 /// `scheme || commitment`. Any other length is rejected by a consumer.
 pub const RECEIVER_LEN: usize = PQ_SCHEME_LEN + COMMITMENT_LEN;
 const PQ_SCHEME_LEN: usize = 1;
-/// `OP_CHECKPQSIG` in `zcash_script`.
-pub const OP_CHECKPQSIG: u8 = 0xba;
-/// Appended by the unlock encoder. The signer does not write it.
-pub const SIGHASH_ALL: u8 = 0x01;
 pub const BODY_LEN: usize = PUBLIC_KEY_LEN + 2;
 /// `4d 85 1e` || signature || `01` || `2a` || 42-byte body.
 pub const UNLOCK_LEN: usize = 3 + SIGNATURE_LEN + 1 + 1 + BODY_LEN;
@@ -163,7 +166,6 @@ mod tests {
             ZcashNetwork::Regtest.signing_context(),
             b"ZCASH/PQ/OUT/regtest\x00\x01"
         );
-        assert!(ZcashNetwork::Main.signing_context().len() < 256);
     }
 
     #[test]

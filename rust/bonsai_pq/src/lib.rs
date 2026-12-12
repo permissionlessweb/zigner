@@ -30,7 +30,14 @@ pub use zcash::{
     PQ_SCHEME_BONSAI, RECEIVER_LEN, SIGHASH_ALL, UA_TYPECODE, UNLOCK_LEN,
 };
 
+#[cfg(feature = "bonsai-pq")]
+pub use zpq_blake2_160::{PUBLIC_KEY_BYTES as PUBLIC_KEY_LEN, SIGNATURE_BYTES as SIGNATURE_LEN};
+
+// A feature-off build does not link the scheme, so it cannot name those
+// constants. The script helpers still need the lengths.
+#[cfg(not(feature = "bonsai-pq"))]
 pub const PUBLIC_KEY_LEN: usize = 40;
+#[cfg(not(feature = "bonsai-pq"))]
 pub const SIGNATURE_LEN: usize = 7812;
 
 #[cfg(feature = "bonsai-pq")]

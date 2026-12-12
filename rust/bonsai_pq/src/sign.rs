@@ -14,9 +14,6 @@ use std::path::Path;
 use zeroize::Zeroize;
 use zpq_blake2_160::{verify as zpq_verify, KeyMode, SigningKey};
 
-const _: () = assert!(SIGNATURE_LEN == zpq_blake2_160::SIGNATURE_BYTES);
-const _: () = assert!(PUBLIC_KEY_LEN == zpq_blake2_160::PUBLIC_KEY_BYTES);
-
 #[cfg(not(target_arch = "wasm32"))]
 use crate::counter::reserve;
 use crate::derive::{derive_seeds, Seeds};
@@ -162,9 +159,25 @@ mod tests {
     }
 
     #[test]
-    fn a_context_longer_than_255_does_not_verify() {
-        assert!(!verify(&[0; 40], b"m", &[1; 256], &[0; SIGNATURE_LEN]));
-        assert!(!verify(&[0; 40], b"m", &[1; 22], &[0; 8]));
+    fn a_context_longer_than_the_scheme_allows_does_not_verify() {
+        assert!(!verify(
+            &[0; PUBLIC_KEY_LEN],
+            b"m",
+            &[1; zpq_blake2_160::MAX_CONTEXT_BYTES + 1],
+            &[0; SIGNATURE_LEN]
+        ));
+        assert!(!verify(&[0; PUBLIC_KEY_LEN], b"m", &[1; 22], &[0; 8]));
+    }
+
+    #[test]
+    fn signing_contexts_fit_the_scheme() {
+        for network in [
+            ZcashNetwork::Main,
+            ZcashNetwork::Test,
+            ZcashNetwork::Regtest,
+        ] {
+            assert!(network.signing_context().len() <= zpq_blake2_160::MAX_CONTEXT_BYTES);
+        }
     }
 
     #[test]
