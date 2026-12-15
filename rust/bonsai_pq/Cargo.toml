@@ -1,0 +1,43 @@
+[package]
+name = "bonsai_pq"
+version = "0.1.0"
+edition = "2021"
+description = "Bonsai (ZPQ-B2SB-160) signer for Zigner testnet wallet keys"
+publish = false
+license = "Apache-2.0"
+
+# Detached from the parent workspace, same as pq_hybrid, so this package
+# keeps its own lockfile. The signer default feature links it. `sha2` 0.10
+# and `zeroize` 1.8 already resolve in the parent. The exclusion is not a
+# digest conflict.
+[workspace]
+
+[dependencies]
+blake2b_simd = { version = "1.0", default-features = false }
+hmac = "0.12"
+sha2 = { version = "0.10", default-features = false }
+zeroize = { version = "1.8", default-features = false }
+# Same pins as the signer. Scheme, format, typecode, and commitment length
+# come from the address crate. The PQ opcode and SIGHASH_ALL come from the
+# script crate. Neither crate is the signature scheme.
+zcash_address = { package = "zakura-address", version = "=7.0.0", default-features = false }
+zcash_script = { package = "zakura-zcash-script", version = "=0.0.4", default-features = false }
+# Exact 0.4.0 release matching zakura-zcash-script 0.0.4. No security proof and
+# no outside review. Do not protect anything of value with it. `sign` is the
+# signer. `std` is the parallel keygen. `trace` stays off.
+zpq-blake2-160 = { version = "=0.4.0", default-features = false, features = ["sign", "std"], optional = true }
+
+[features]
+default = []
+bonsai-pq = ["dep:zpq-blake2-160"]
+
+[lib]
+name = "bonsai_pq"
+crate-type = ["lib"]
+
+# Keygen and signing are a few hundred thousand hashes.
+[profile.test]
+opt-level = 3
+
+[profile.dev]
+opt-level = 1

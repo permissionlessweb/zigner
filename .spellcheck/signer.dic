@@ -1,4 +1,4 @@
-605
+607
 "
 0x02
 0x03
@@ -604,3 +604,5 @@ prereq
 zigners
 NU8
 rk
+P2SH
+HD

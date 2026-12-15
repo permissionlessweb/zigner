@@ -995,6 +995,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "bonsai_pq"
+version = "0.1.0"
+dependencies = [
+ "blake2b_simd 1.0.3",
+ "hmac 0.12.1",
+ "sha2 0.10.9",
+ "zakura-address",
+ "zakura-zcash-script",
+ "zeroize",
+ "zpq-blake2-160",
+]
+
+[[package]]
 name = "bounded-vec"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7475,6 +7488,7 @@ dependencies = [
  "android_logger",
  "anyhow",
  "base64 0.22.1",
+ "bonsai_pq",
  "chacha20poly1305 0.10.1",
  "constants",
  "db_handling",

@@ -134,3 +134,30 @@ where
         transform_into_qr_apng(input, CHUNK_SIZE, FPS_DEN, output_name)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Packet counts for a payload the size of 1 and 4 bare Bonsai
+    /// signatures. Chunk 128 is the bulk-signature export. [`CHUNK_SIZE`] is
+    /// this crate's animated-QR default. A 40-signature payload at chunk 128
+    /// is not counted here: an unoptimized run did not finish in five minutes.
+    #[test]
+    fn packet_counts_for_bonsai_signature_payloads() {
+        let count = |sigs: usize, chunk: u16| {
+            make_data_packs(&vec![0u8; sigs * 7812], chunk)
+                .unwrap()
+                .len()
+        };
+        assert_eq!(
+            (
+                count(1, 128),
+                count(1, CHUNK_SIZE),
+                count(4, 128),
+                count(4, CHUNK_SIZE)
+            ),
+            (123, 15, 489, 59)
+        );
+    }
+}

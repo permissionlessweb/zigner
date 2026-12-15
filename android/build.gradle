@@ -196,12 +196,14 @@ cargo {
 	// Phone ABIs only by default - x86_64 exists solely for emulator work
 	// and its ~30 MiB of split APKs pushed the store APK set past
 	// Accrescent's 128 MiB cap. Opt back in with -PwithEmulatorAbi.
+	// Bonsai is the NU8 testnet wallet key. The signer builds it by default
+	// for every ABI here, including release. -PbonsaiPq is not a build mode.
 	targets = project.hasProperty('withEmulatorAbi')
 		? ["arm", "arm64", "x86_64"]
 		: ["arm", "arm64"]
 	apiLevel = 24 //NDK API level, not SDK
 	profile = 'release'
-	extraCargoBuildArguments = ["--locked"]
+	extraCargoBuildArguments = ["--locked", "--features", "bonsai-pq"]
 }
 
 tasks.matching { it.name.matches(/merge.*JniLibFolders/) }.configureEach {
