@@ -66,6 +66,25 @@ enum class ModulePcztState {
 internal const val MODULE_CANNOT_PARSE_MESSAGE =
 	"Protocol module cannot parse this request - update your Zigner module"
 
+internal const val MODULE_WRONG_ACCOUNT_MESSAGE =
+	"This device cannot authorize the spends in this request. Check that the right wallet and account are selected."
+
+internal const val MODULE_CANNOT_SIGN_MESSAGE =
+	"The Zigner module could not sign this request."
+
+internal fun moduleSigningErrorMessage(detail: String): String {
+	val lower = detail.lowercase()
+	return if (
+		"authorized no action" in lower ||
+		"wrong account" in lower ||
+		"wrong wallet" in lower
+	) {
+		MODULE_WRONG_ACCOUNT_MESSAGE
+	} else {
+		MODULE_CANNOT_SIGN_MESSAGE
+	}
+}
+
 @Composable
 fun ModulePcztScreen(
 	payloadHex: String,
@@ -87,6 +106,7 @@ fun ModulePcztScreen(
 
 	var state by remember { mutableStateOf(ModulePcztState.SUMMARIZING) }
 	var errorDetail by remember { mutableStateOf("") }
+	var errorIsSigning by remember { mutableStateOf(false) }
 	var summaries by remember { mutableStateOf<List<ModulePcztSummary>>(emptyList()) }
 	var responseQrFrames by remember { mutableStateOf<List<ImageBitmap>>(emptyList()) }
 	// True when the module answered with the compact signatures-only envelope
@@ -129,6 +149,7 @@ fun ModulePcztScreen(
 			// Any module/runtime failure fails closed into the update hint.
 			Timber.e(e, "protocol module summarize failed")
 			errorDetail = (e as? ErrorDisplayed.Str)?.s ?: e.message ?: ""
+			errorIsSigning = false
 			state = ModulePcztState.MODULE_ERROR
 		}
 	}
@@ -195,6 +216,7 @@ fun ModulePcztScreen(
 									val seedPhrase = getSeedPhrase()
 									if (seedPhrase.isEmpty()) {
 										errorDetail = "no seed phrase available"
+										errorIsSigning = true
 										state = ModulePcztState.MODULE_ERROR
 										return@launch
 									}
@@ -254,6 +276,7 @@ fun ModulePcztScreen(
 								} catch (e: Exception) {
 									Timber.e(e, "protocol module sign failed")
 									errorDetail = (e as? ErrorDisplayed.Str)?.s ?: e.message ?: ""
+									errorIsSigning = true
 									state = ModulePcztState.MODULE_ERROR
 								}
 							}
@@ -324,13 +347,17 @@ fun ModulePcztScreen(
 				) {
 					Column(horizontalAlignment = Alignment.CenterHorizontally) {
 						Text(
-							text = "Cannot process request",
+							text = if (errorIsSigning) "Cannot sign request" else "Cannot process request",
 							style = SignerTypeface.TitleS,
 							color = MaterialTheme.colors.red500,
 						)
 						Spacer(modifier = Modifier.height(8.dp))
 						Text(
-							text = MODULE_CANNOT_PARSE_MESSAGE,
+							text = if (errorIsSigning) {
+								moduleSigningErrorMessage(errorDetail)
+							} else {
+								MODULE_CANNOT_PARSE_MESSAGE
+							},
 							style = SignerTypeface.BodyL,
 							color = MaterialTheme.colors.textSecondary,
 						)

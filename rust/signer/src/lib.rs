@@ -2870,6 +2870,101 @@ fn single_request_pczt(payload: &[u8]) -> Option<pczt::Pczt> {
     }
 }
 
+struct BatchRequestMessage<'a> {
+    id: &'a [u8],
+    raw: &'a [u8],
+    pczt: pczt::Pczt,
+}
+
+/// Parse a batch module request envelope (`0x04` full or `0x06` compact) into
+/// its ordered messages. Returns `(compact, messages)`, or `None` if `payload`
+/// is not a valid batch request (letting the module report its own error).
+fn parse_batch_request(payload: &[u8]) -> Option<(bool, Vec<BatchRequestMessage<'_>>)> {
+    let [0x53, 0x04, tx_type @ (0x04 | 0x06), count, rest @ ..] = payload else {
+        return None;
+    };
+    let mut rest = rest;
+    let count = *count as usize;
+    if count == 0 {
+        return None;
+    }
+    let compact = *tx_type == 0x06;
+    let mut messages = Vec::with_capacity(count);
+    for _ in 0..count {
+        let (&id_len, r) = rest.split_first()?;
+        let id = r.get(..id_len as usize)?;
+        let r = &r[id_len as usize..];
+        let len_slice = r.get(..4)?;
+        let pczt_len =
+            u32::from_le_bytes([len_slice[0], len_slice[1], len_slice[2], len_slice[3]]) as usize;
+        let r = &r[4..];
+        let raw = r.get(..pczt_len)?;
+        let pczt = pczt::Pczt::parse(raw).ok()?;
+        messages.push(BatchRequestMessage { id, raw, pczt });
+        rest = &r[pczt_len..];
+    }
+    if !rest.is_empty() {
+        return None;
+    }
+    Some((compact, messages))
+}
+
+/// Reassemble per-PCZT single module responses (`0x03` full or `0x07` compact)
+/// into the corresponding batch response (`0x04` full or `0x08` compact),
+/// preserving request order and message ids.
+fn reassemble_batch_response(
+    compact: bool,
+    ids: &[&[u8]],
+    singles: &[Vec<u8>],
+) -> Result<Vec<u8>, ErrorDisplayed> {
+    let err = |s: &str| ErrorDisplayed::Str { s: s.to_string() };
+    if ids.len() != singles.len() || ids.is_empty() || ids.len() > u8::MAX as usize {
+        return Err(err("invalid batch response count"));
+    }
+    let mut out = Vec::new();
+    if compact {
+        let mut expected_ver: Option<&[u8]> = None;
+        let mut bodies: Vec<&[u8]> = Vec::with_capacity(singles.len());
+        for resp in singles {
+            let [0x53, 0x04, 0x07, ver_len, rest @ ..] = resp.as_slice() else {
+                return Err(err("module did not answer with a compact single response"));
+            };
+            let ver_len = *ver_len as usize;
+            let ver = rest
+                .get(..ver_len)
+                .ok_or_else(|| err("truncated compact single response"))?;
+            if let Some(first) = expected_ver {
+                if ver != first {
+                    return Err(err("inconsistent module version across batch responses"));
+                }
+            } else {
+                expected_ver = Some(ver);
+            }
+            bodies.push(&rest[ver_len..]);
+        }
+        let ver = expected_ver.expect("non-empty batch");
+        out.extend_from_slice(&[0x53, 0x04, 0x08, ver.len() as u8]);
+        out.extend_from_slice(ver);
+        out.push(ids.len() as u8);
+        for (id, body) in ids.iter().zip(bodies) {
+            out.push(id.len() as u8);
+            out.extend_from_slice(id);
+            out.extend_from_slice(body);
+        }
+    } else {
+        out.extend_from_slice(&[0x53, 0x04, 0x04, ids.len() as u8]);
+        for (id, resp) in ids.iter().zip(singles) {
+            let [0x53, 0x04, 0x03, body @ ..] = resp.as_slice() else {
+                return Err(err("module did not answer with a full single response"));
+            };
+            out.push(id.len() as u8);
+            out.extend_from_slice(id);
+            out.extend_from_slice(body);
+        }
+    }
+    Ok(out)
+}
+
 /// The ZIP 32 account whose `ak`, randomized by a spend's `alpha`,
 /// is that spend's `rk`: the account the transaction spends from. Public
 /// data and one point multiplication per account and spend; no signing.
@@ -2877,6 +2972,17 @@ fn single_request_pczt(payload: &[u8]) -> Option<pczt::Pczt> {
 /// when no account of this seed owns the spends.
 fn zcash_spend_account(
     seed_phrase: &str,
+    pczt: &pczt::Pczt,
+    mainnet: bool,
+    hint: u32,
+) -> Option<Option<u32>> {
+    let mnemonic = bip39::Mnemonic::from_phrase(seed_phrase, bip39::Language::English).ok()?;
+    let seed = bip39::Seed::new(&mnemonic, "");
+    zcash_spend_account_from_seed(seed.as_bytes(), pczt, mainnet, hint)
+}
+
+fn zcash_spend_account_from_seed(
+    seed_bytes: &[u8],
     pczt: &pczt::Pczt,
     mainnet: bool,
     hint: u32,
@@ -2909,8 +3015,6 @@ fn zcash_spend_account(
     if spends.is_empty() {
         return None;
     }
-    let seed = bip39::Mnemonic::from_phrase(seed_phrase, bip39::Language::English).ok()?;
-    let seed = bip39::Seed::new(&seed, "");
     // ZIP 32 coin type: 133 on mainnet, 1 on testnet
     let coin = if mainnet { 133 } else { 1 };
     Some(
@@ -2918,7 +3022,7 @@ fn zcash_spend_account(
             .chain((0..ZCASH_ACCOUNT_SEARCH).filter(|a| *a != hint))
             .find(|&account| {
                 let Some(sk) = zip32::AccountId::try_from(account).ok().and_then(|id| {
-                    orchard::keys::SpendingKey::from_zip32_seed(seed.as_bytes(), coin, id).ok()
+                    orchard::keys::SpendingKey::from_zip32_seed(seed_bytes, coin, id).ok()
                 }) else {
                     return false;
                 };
@@ -5185,9 +5289,123 @@ pub fn module_sign_request(
         if looked.iter().any(|(_, f)| f.is_some()) {
             return sign_as(account, true);
         }
+    } else if let Some((compact, batch)) = parse_batch_request(payload) {
+        if let Ok(mnemonic) = bip39::Mnemonic::from_phrase(seed_phrase, bip39::Language::English) {
+            let seed = bip39::Seed::new(&mnemonic, "");
+            let looked: Vec<(bool, Vec<Option<Option<u32>>>)> = NETWORKS
+                .iter()
+                .map(|&mainnet| {
+                    let per_msg = batch
+                        .iter()
+                        .map(|m| {
+                            zcash_spend_account_from_seed(
+                                seed.as_bytes(),
+                                &m.pczt,
+                                mainnet,
+                                account,
+                            )
+                        })
+                        .collect();
+                    (mainnet, per_msg)
+                })
+                .collect();
+
+            // Fast path: all resolved messages belong to one account on one
+            // network -> sign the whole batch in a single WASM call.
+            for (mainnet, per_msg) in &looked {
+                if per_msg.iter().any(|f| matches!(f, Some(None))) {
+                    continue;
+                }
+                let mut common: Option<u32> = None;
+                let mut uniform = true;
+                for f in per_msg {
+                    if let Some(Some(a)) = *f {
+                        match common {
+                            None => common = Some(a),
+                            Some(prev) if prev == a => {}
+                            Some(_) => {
+                                uniform = false;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if uniform {
+                    if let Some(a) = common {
+                        let res = sign_as(a, *mainnet);
+                        if res.is_ok() || per_msg.iter().all(|f| matches!(f, Some(Some(_)))) {
+                            return res;
+                        }
+                    }
+                }
+            }
+
+            // Mixed-account batch on one network: every message's shielded
+            // spend resolved to an account of this seed, across more than one
+            // pocket. Sign each PCZT under its own account and reassemble the
+            // batch envelope, preserving the compact duplicate-PCZT refusal.
+            if let Some((mainnet, per_msg)) = looked
+                .iter()
+                .find(|(_, per_msg)| per_msg.iter().all(|f| matches!(f, Some(Some(_)))))
+            {
+                if compact {
+                    let mut seen = std::collections::BTreeSet::new();
+                    for (i, m) in batch.iter().enumerate() {
+                        if !seen.insert(m.raw) {
+                            return Err(ErrorDisplayed::Str {
+                                s: format!("message {i}: duplicate PCZT in compact batch request"),
+                            });
+                        }
+                    }
+                }
+                let single_tx_type = if compact { 0x05 } else { 0x03 };
+                let mut singles = Vec::with_capacity(batch.len());
+                for (i, (m, acct)) in batch.iter().zip(per_msg.iter()).enumerate() {
+                    let a = acct.flatten().expect("resolved account");
+                    let mut single_req = Vec::with_capacity(3 + m.raw.len());
+                    single_req.extend_from_slice(&[0x53, 0x04, single_tx_type]);
+                    single_req.extend_from_slice(m.raw);
+                    let resp = rt
+                        .sign_request(&single_req, seed_phrase, a, *mainnet)
+                        .map_err(|e| ErrorDisplayed::Str {
+                            s: format!("message {i}: {e:?}"),
+                        })?;
+                    singles.push(resp);
+                }
+                let ids: Vec<&[u8]> = batch.iter().map(|m| m.id).collect();
+                let response = reassemble_batch_response(compact, &ids, &singles)?;
+                return Ok(ModuleSigned {
+                    response,
+                    mainnet: *mainnet,
+                });
+            }
+
+            // Fail fast when a shielded spend is unowned on both networks,
+            // instead of running 64 slow WASM retries.
+            if looked
+                .iter()
+                .all(|(_, per_msg)| per_msg.iter().any(|f| matches!(f, Some(None))))
+            {
+                if let Some(bad_idx) = (0..batch.len()).find(|&i| {
+                    looked
+                        .iter()
+                        .all(|(_, per_msg)| matches!(per_msg[i], Some(None)))
+                }) {
+                    return Err(ErrorDisplayed::Str {
+                        s: format!(
+                            "message {bad_idx}: authorized no action - none of this seed's first {ZCASH_ACCOUNT_SEARCH} zcash accounts owns the spends (wrong wallet or account)"
+                        ),
+                    });
+                }
+                return Err(ErrorDisplayed::Str {
+                    s: "batch mixes mainnet and testnet spends, which cannot be signed together"
+                        .to_string(),
+                });
+            }
+        }
     }
-    // transparent only, or a batch: the requested account on each network
-    // first, then the rest, so a testnet request costs one extra refusal
+    // transparent only, or unresolved batch: the requested account on each
+    // network first, then the rest, so a testnet request costs one extra refusal
     let tries = std::iter::once(account)
         .chain((0..ZCASH_ACCOUNT_SEARCH).filter(|a| *a != account))
         .flat_map(|a| NETWORKS.iter().map(move |&mainnet| (a, mainnet)));
@@ -6390,6 +6608,145 @@ mod zcash_pczt_tests {
         let response = sign_keystone_batch(&[a.pczt, b.pczt]);
         assert_eq!(response.signatures().len(), 2);
         assert!(response.signatures().iter().all(|s| !s.is_empty()));
+    }
+
+    #[test]
+    fn a_nonzero_pocket_batch_signs_on_mainnet_and_testnet() {
+        const MODULE: &[u8] =
+            include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
+        // mainnet pocket 3
+        let m1 = build_v5_fixture_at(3, true, false);
+        let m2 = build_v5_fixture_at(3, true, false);
+        let req = super::decode_ur_zcash_sign_batch(keystone_batch_ur(&[m1.pczt, m2.pczt], b"m3"))
+            .expect("mainnet batch decodes");
+        let signed = super::module_sign_request(MODULE, &req.payload, MNEMONIC, 0)
+            .expect("mainnet pocket 3 batch signs");
+        assert!(signed.mainnet);
+        assert_eq!(signed.response[2], 0x08);
+        let ur = super::encode_ur_zcash_batch_sig_result(
+            &signed.response,
+            &req.request_id,
+            req.count,
+            &[0, 14, 0],
+            200,
+        )
+        .expect("mainnet response encodes");
+        assert!(!ur.is_empty());
+
+        // testnet pocket 2
+        let t1 = build_v5_fixture_for(testnet_fvk_at(2), true, false);
+        let t2 = build_v5_fixture_for(testnet_fvk_at(2), true, false);
+        let req = super::decode_ur_zcash_sign_batch(keystone_batch_ur(&[t1.pczt, t2.pczt], b"t2"))
+            .expect("testnet batch decodes");
+        let signed = super::module_sign_request(MODULE, &req.payload, MNEMONIC, 0)
+            .expect("testnet pocket 2 batch signs");
+        assert!(!signed.mainnet, "testnet batch reports testnet");
+        assert_eq!(signed.response[2], 0x08);
+    }
+
+    #[test]
+    fn a_mixed_account_keystone_batch_signs_each_pczt_with_its_own_account() {
+        // PCZT 0 spends from pocket 1, PCZT 1 spends from pocket 3
+        let a = build_v5_fixture_at(1, true, false);
+        let b = build_v5_fixture_at(3, true, false);
+        let response = sign_keystone_batch(&[a.pczt, b.pczt]);
+        assert_eq!(response.signatures().len(), 2);
+        assert!(response.signatures().iter().all(|s| !s.is_empty()));
+    }
+
+    #[test]
+    fn a_mixed_account_full_batch_reassembles_response_in_order() {
+        const MODULE: &[u8] =
+            include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
+        let a = build_v5_fixture_at(1, true, false);
+        let b = build_v5_fixture_at(4, true, false);
+        let mut payload = vec![0x53, 0x04, 0x04, 2];
+        for (id, raw) in [
+            (b"leg-a".as_slice(), &a.pczt),
+            (b"leg-b".as_slice(), &b.pczt),
+        ] {
+            payload.push(id.len() as u8);
+            payload.extend_from_slice(id);
+            payload.extend_from_slice(&(raw.len() as u32).to_le_bytes());
+            payload.extend_from_slice(raw);
+        }
+        let signed = super::module_sign_request(MODULE, &payload, MNEMONIC, 0)
+            .expect("mixed-account full batch signs");
+        assert!(signed.mainnet);
+        assert_eq!(&signed.response[..4], &[0x53, 0x04, 0x04, 2]);
+        // Walk the two signed entries: id_len || id || digest:32 || len:u32 LE || pczt
+        let mut rest = &signed.response[4..];
+        for expected_id in [b"leg-a".as_slice(), b"leg-b".as_slice()] {
+            let id_len = rest[0] as usize;
+            assert_eq!(&rest[1..1 + id_len], expected_id);
+            let after_id = &rest[1 + id_len..];
+            let pczt_len =
+                u32::from_le_bytes([after_id[32], after_id[33], after_id[34], after_id[35]])
+                    as usize;
+            let pczt = Pczt::parse(&after_id[36..36 + pczt_len]).expect("signed PCZT parses");
+            assert!(pczt
+                .orchard()
+                .actions()
+                .iter()
+                .all(|act| act.spend().spend_auth_sig().is_some()));
+            rest = &after_id[36 + pczt_len..];
+        }
+        assert!(rest.is_empty());
+    }
+
+    #[test]
+    fn a_batch_with_an_unowned_spend_fails_fast_naming_the_message() {
+        const MODULE: &[u8] =
+            include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
+        let owned = build_v5_fixture_at(0, true, false);
+        // Derive an FVK from a completely different seed so no account of MNEMONIC owns it.
+        let other = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        let other_seed = bip39::Seed::new(
+            &bip39::Mnemonic::from_phrase(other, bip39::Language::English).unwrap(),
+            "",
+        );
+        let other_sk = orchard::keys::SpendingKey::from_zip32_seed(
+            other_seed.as_bytes(),
+            133,
+            zip32::AccountId::ZERO,
+        )
+        .unwrap();
+        let other_fvk = orchard::keys::FullViewingKey::from(&other_sk);
+        let unowned = build_v5_fixture_for(other_fvk, true, false);
+
+        let req = super::decode_ur_zcash_sign_batch(keystone_batch_ur(
+            &[owned.pczt, unowned.pczt],
+            b"bad-batch",
+        ))
+        .expect("batch decodes");
+        let err = super::module_sign_request(MODULE, &req.payload, MNEMONIC, 0)
+            .err()
+            .expect("unowned spend must be refused");
+        let msg = format!("{err:?}");
+        assert!(
+            msg.contains("message 1:") && msg.contains("authorized no action"),
+            "unexpected error: {}",
+            msg
+        );
+    }
+
+    #[test]
+    fn a_duplicate_pczt_in_a_compact_batch_is_refused() {
+        const MODULE: &[u8] =
+            include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
+        let a = build_v5_fixture_at(1, true, false);
+        let b = build_v5_fixture_at(2, true, false);
+        // Mixed-account compact batch with duplicate PCZT at index 2
+        let req = super::decode_ur_zcash_sign_batch(keystone_batch_ur(
+            &[a.pczt.clone(), b.pczt, a.pczt],
+            b"dup-mixed",
+        ))
+        .expect("batch decodes");
+        let err = super::module_sign_request(MODULE, &req.payload, MNEMONIC, 0)
+            .err()
+            .expect("duplicate PCZT must be refused");
+        let msg = format!("{err:?}");
+        assert!(msg.contains("duplicate PCZT"), "unexpected error: {}", msg);
     }
 
     #[test]
