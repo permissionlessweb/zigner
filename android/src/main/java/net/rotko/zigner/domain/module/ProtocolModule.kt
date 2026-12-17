@@ -3,8 +3,9 @@ package net.rotko.zigner.domain.module
 import android.content.Context
 import io.parity.signer.uniffi.ModulePcztSummary
 import io.parity.signer.uniffi.bakedModuleVersion
-import io.parity.signer.uniffi.moduleSignRequest
+import io.parity.signer.uniffi.moduleSignRequestWithCounter
 import io.parity.signer.uniffi.moduleSummarizeRequest
+import java.io.File
 
 /**
  * Protocol module access (docs/update-architecture.md).
@@ -56,13 +57,18 @@ object ProtocolModule {
 		payload: ByteArray,
 		seedPhrase: String,
 		account: UInt,
-	): Pair<ByteArray, Boolean> =
-		moduleSignRequest(
+	): Pair<ByteArray, Boolean> {
+		// Do not pre-create the leaf counter directory: bonsai_pq treats an
+		// absent per-key directory as count 0 and an empty one as a lost counter.
+		val counterDir = File(context.filesDir, "bonsai-counter").absolutePath
+		return moduleSignRequestWithCounter(
 			loadActive(context).toUByteList(),
 			payload.toUByteList(),
 			seedPhrase,
 			account,
+			counterDir,
 		).let { it.response.toByteArray() to it.mainnet }
+	}
 
 	/**
 	 * Zcash PCZT tx_types on the [0x53][crypto][tx_type] prelude:

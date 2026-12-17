@@ -24,7 +24,7 @@ sha2 = "0.10"
 # NU7 ungated, so this path and the FROST verifier sign and verify NU7 PCZTs.
 # Note: requires transparent feature due to the signer role referencing
 # transparent types.
-pczt = { package = "zakura-pczt", version = "=0.2.0-rc.3", default-features = false, features = ["signer", "orchard", "transparent"] }
+pczt = { package = "zakura-pczt", version = "=0.2.0-rc.3", default-features = false, features = ["signer", "orchard", "transparent", "v3"] }
 zcash_transparent = { package = "zakura-transparent", version = "=7.0.0", default-features = false, features = ["transparent-inputs"] }
 # Orchard for SpendAuthorizingKey and FROST output recovery - same as pczt
 orchard = { package = "zakura-orchard", version = "=7.0.0", default-features = false }
@@ -99,7 +99,7 @@ zcash_primitives = { package = "zakura-primitives", version = "=7.0.0", default-
 # Cross-library check: signatures this crate makes with sp_core must verify in
 # the kernel verifier, which uses dalek's strict equation.
 ed25519-dalek = "2"
-pczt = { package = "zakura-pczt", version = "=0.2.0-rc.3", default-features = false, features = ["signer", "orchard", "transparent", "io-finalizer", "zcp-builder", "prover", "spend-finalizer", "tx-extractor"] }
+pczt = { package = "zakura-pczt", version = "=0.2.0-rc.3", default-features = false, features = ["signer", "orchard", "transparent", "io-finalizer", "zcp-builder", "prover", "spend-finalizer", "tx-extractor", "v3"] }
 zcash_protocol = { package = "zakura-protocol", version = "=7.0.0", default-features = false, features = ["local-consensus"] }
 # Halo2 proving/verifying keys, so the round-trip test can finalize + extract a
 # real V5 transaction from what the shipped signer produced.

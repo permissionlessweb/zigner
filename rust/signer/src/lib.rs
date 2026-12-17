@@ -32,6 +32,7 @@ use zcash_transparent as _;
 pub mod age_backup;
 pub mod auth;
 pub mod bonsai_ffi;
+mod pczt_v3;
 pub use bonsai_ffi::{
     bonsai_hard_stop, bonsai_pq_available, bonsai_pq_signatures_ur, bonsai_public_key,
     bonsai_receiver, bonsai_restore_count, bonsai_sign_pq_spends, bonsai_signature_count,
@@ -1759,6 +1760,15 @@ fn export_zcash_fvk(
         .and_then(|h| hex::decode(&h).ok())
         .and_then(|b| b.try_into().ok());
 
+    // Best-effort Bonsai PQ public key (40 bytes) for NU8 PQ transparent discovery
+    // in Zafu watch-only wallets. Stored as optional CBOR key 5 (ignored by Keystone/Zashi).
+    #[cfg(feature = "bonsai-pq")]
+    let ur_bonsai_pk: Option<[u8; 40]> = db_handling::zcash::bip39_seed(seed_phrase)
+        .ok()
+        .and_then(|s| bonsai_pq::public_key(s.as_bytes(), account_index).ok());
+    #[cfg(not(feature = "bonsai-pq"))]
+    let ur_bonsai_pk: Option<[u8; 40]> = None;
+
     let ur_string = {
         // hand-rolled CBOR: the per-byte pushes below are annotated with their
         // CBOR meaning, which reads clearer than a dense vec![...] literal.
@@ -1787,12 +1797,13 @@ fn export_zcash_fvk(
         cbor_data.push(0xc0); // high byte: 49203 >> 8 = 192 = 0xc0
         cbor_data.push(0x33); // low byte: 49203 & 0xff = 51 = 0x33
 
-        // ZcashUnifiedFullViewingKey: map with 2..4 entries
-        // (key 1 ufvk, key 2 index, key 3 name optional, key 4 zid optional)
+        // ZcashUnifiedFullViewingKey: map with 2..5 entries
+        // (key 1 ufvk, key 2 index, key 3 name optional, key 4 zid optional, key 5 bonsai_pubkey optional)
         let has_name = !label.is_empty();
         let has_zid = ur_zid.is_some();
-        let map_entries: u8 = 2 + (has_name as u8) + (has_zid as u8);
-        cbor_data.push(0xa0 + map_entries); // 0xa2 / 0xa3 / 0xa4
+        let has_bonsai = ur_bonsai_pk.is_some();
+        let map_entries: u8 = 2 + (has_name as u8) + (has_zid as u8) + (has_bonsai as u8);
+        cbor_data.push(0xa0 + map_entries); // 0xa2 / 0xa3 / 0xa4 / 0xa5
 
         // Key 1: ufvk (text string)
         // CBOR text string encoding: 0x60-0x77 for len 0-23, 0x78+len for len<256, 0x79+2bytes for len<65536
@@ -1843,6 +1854,16 @@ fn export_zcash_fvk(
             cbor_data.push(0x58); // bytes with 1-byte length
             cbor_data.push(0x20); // 32 bytes
             cbor_data.extend_from_slice(&zid);
+        }
+
+        // Key 5: bonsai_pubkey (optional 40-byte string) - account's NU8 Bonsai PQ
+        // public key (m/1009'/2'/{account}') so Zafu can derive tu1.../tutest1...
+        // and build V7 PQ shielding PCZTs without holding the seed.
+        if let Some(pk) = ur_bonsai_pk {
+            cbor_data.push(0x05); // key = 5
+            cbor_data.push(0x58); // bytes with 1-byte length
+            cbor_data.push(0x28); // 40 bytes
+            cbor_data.extend_from_slice(&pk);
         }
 
         // Encode CBOR as UR string using bytewords encoding
@@ -5113,6 +5134,9 @@ pub fn module_summarize_request(
     module_wasm: &[u8],
     payload: &[u8],
 ) -> Result<Vec<ModulePcztSummary>, ErrorDisplayed> {
+    if pczt_v3::is_pczt_v3_envelope(payload) {
+        return pczt_v3::summarize_v3_envelope(payload);
+    }
     let mut rt = module_runtime(module_wasm)?;
     let raw = rt
         .summarize_request(payload)
@@ -5248,6 +5272,35 @@ pub fn module_sign_request(
     seed_phrase: &str,
     account: u32,
 ) -> Result<ModuleSigned, ErrorDisplayed> {
+    module_sign_request_inner(module_wasm, payload, seed_phrase, account, None)
+}
+
+pub fn module_sign_request_with_counter(
+    module_wasm: &[u8],
+    payload: &[u8],
+    seed_phrase: &str,
+    account: u32,
+    counter_dir: &str,
+) -> Result<ModuleSigned, ErrorDisplayed> {
+    module_sign_request_inner(
+        module_wasm,
+        payload,
+        seed_phrase,
+        account,
+        Some(counter_dir),
+    )
+}
+
+fn module_sign_request_inner(
+    module_wasm: &[u8],
+    payload: &[u8],
+    seed_phrase: &str,
+    account: u32,
+    counter_dir: Option<&str>,
+) -> Result<ModuleSigned, ErrorDisplayed> {
+    if pczt_v3::is_pczt_v3_envelope(payload) {
+        return pczt_v3::sign_v3_envelope(payload, seed_phrase, account, counter_dir);
+    }
     // The network is the one whose keys authorize the request, never a label:
     // the request carries no network, and a transaction signed with one
     // network's keys cannot authorize the other's spends. The screen reports

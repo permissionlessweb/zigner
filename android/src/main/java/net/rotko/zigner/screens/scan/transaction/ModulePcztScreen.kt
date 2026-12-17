@@ -504,6 +504,7 @@ private fun ModuleOutputLine(line: String) {
 	// migration target - tag them so the user sees the pool they are moving
 	// to, not just an address+amount.
 	val isIronwood = label.startsWith("ironwood:")
+	val isPqTransparent = label.startsWith("pq-transparent:")
 	val isChange = label.startsWith("change:")
 	Column(
 		modifier = Modifier
@@ -515,6 +516,13 @@ private fun ModuleOutputLine(line: String) {
 		if (isIronwood) {
 			Text(
 				text = "-> Ironwood pool",
+				style = SignerTypeface.LabelM,
+				color = MaterialTheme.colors.pink500,
+			)
+		}
+		if (isPqTransparent) {
+			Text(
+				text = "-> PQ transparent (public)",
 				style = SignerTypeface.LabelM,
 				color = MaterialTheme.colors.pink500,
 			)
