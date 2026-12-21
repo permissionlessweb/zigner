@@ -7625,9 +7625,8 @@ mod zcash_pczt_tests {
             include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
         for account in [0u32, 1, 3, 9] {
             let send = compact_request(&TestPcztBuilder::shielded_send(account));
-            let signed = super::module_sign_request(MODULE, &send, MNEMONIC, 0).unwrap_or_else(|e| {
-                panic!("simple send account {} refused: {:?}", account, e)
-            });
+            let signed = super::module_sign_request(MODULE, &send, MNEMONIC, 0)
+                .unwrap_or_else(|e| panic!("simple send account {} refused: {:?}", account, e));
             assert!(
                 signed.mainnet,
                 "simple send account {} must be mainnet",
