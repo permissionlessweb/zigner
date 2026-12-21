@@ -7583,4 +7583,252 @@ mod zcash_pczt_tests {
     fn frost_verify_binds_an_nu8_spend() {
         assert_frost_verifies(params_nu8(), "NU8");
     }
+
+    /// A NEAR Intents deposit, as zafu builds it after NU6.3: one compact
+    /// (0x05) request, an ironwood spend, a transparent output, no memo, and
+    /// no account index. The phone always passes hint 0. The seed still has
+    /// to authorize whichever pocket the viewing key names.
+    fn near_deposit_pczt(account: u32, p2sh: bool) -> Vec<u8> {
+        use orchard::note::{NoteVersion, RandomSeed, Rho};
+        use zcash_transparent::address::TransparentAddress;
+
+        let (_, fvk) = wallet_keys_at(account);
+        let rho = Rho::from_bytes(&[9u8; 32]).unwrap();
+        let rseed = (0u8..=255)
+            .find_map(|b| RandomSeed::from_bytes([b; 32], &rho).into_option())
+            .expect("rseed");
+        let note = orchard::Note::from_parts(
+            fvk.address_at(0u32, orchard::keys::Scope::External),
+            orchard::value::NoteValue::from_raw(NOTE_VALUE),
+            rho,
+            rseed,
+            NoteVersion::V3,
+        )
+        .unwrap();
+        let witness = orchard::tree::MerklePath::from_parts(
+            0,
+            [orchard::tree::MerkleHashOrchard::from_bytes(&[0u8; 32]).unwrap(); 32],
+        );
+        let anchor = witness.root(note.commitment().into());
+        let deposit = if p2sh {
+            TransparentAddress::ScriptHash([0x22; 20])
+        } else {
+            TransparentAddress::PublicKeyHash([0x11; 20])
+        };
+        let change = fvk.address_at(0u32, orchard::keys::Scope::Internal);
+        let make = |pay: u64, change_value: u64| {
+            let mut b = Builder::new(
+                params(true),
+                BlockHeight::from_u32(100),
+                BuildConfig::Standard {
+                    sapling_anchor: None,
+                    orchard_anchor: None,
+                    ironwood_anchor: Some(anchor),
+                    orchard_padding: BundlePadding::DEFAULT,
+                    ironwood_padding: BundlePadding::DEFAULT,
+                },
+            );
+            b.propose_version::<zip317::FeeRule>(TxVersion::V6)
+                .expect("V6");
+            b.add_ironwood_spend::<zip317::FeeRule>(fvk.clone(), note, witness.clone())
+                .expect("ironwood spend");
+            b.add_transparent_output(&deposit, Zatoshis::const_from_u64(pay))
+                .expect("transparent deposit");
+            if change_value > 0 {
+                b.add_ironwood_output::<zip317::FeeRule>(
+                    Some(fvk.to_ovk(orchard::keys::Scope::Internal)),
+                    change,
+                    Zatoshis::const_from_u64(change_value),
+                    MemoBytes::empty(),
+                )
+                .expect("change");
+            }
+            b
+        };
+        let fee = u64::from(
+            make(1, NOTE_VALUE - 1 - 1)
+                .get_fee(&zip317::FeeRule::standard())
+                .expect("fee"),
+        );
+        let pay = NOTE_VALUE - fee - 50_000;
+        let pczt = make(pay, 50_000)
+            .build_for_pczt(
+                rand010::rand_core::UnwrapErr(rand010::rngs::SysRng),
+                &zip317::FeeRule::standard(),
+            )
+            .expect("build")
+            .pczt_parts;
+        let pczt = Creator::build_from_parts(pczt).expect("creator");
+        let pczt = IoFinalizer::new(pczt).finalize_io().expect("finalize");
+        // zafu then compact-redacts: cmx and the memo ciphertext, anchor cleared.
+        use pczt::roles::redactor::Redactor;
+        let pczt = Redactor::new(redact_for_signer(pczt))
+            .redact_ironwood_with(|mut o| {
+                o.clear_anchor();
+                o.redact_actions(|mut a| {
+                    a.clear_cmx();
+                    a.replace_enc_ciphertext_with_memo_plaintext([0u8; 512]);
+                });
+            })
+            .finish();
+        pczt.serialize().expect("serialize")
+    }
+
+    /// A shielded transfer: one ironwood spend and one ironwood output, no
+    /// transparent output. Same compact prelude zafu uses for a simple send.
+    fn shielded_send_pczt(account: u32) -> Vec<u8> {
+        use orchard::note::{NoteVersion, RandomSeed, Rho};
+
+        let (_, fvk) = wallet_keys_at(account);
+        let rho = Rho::from_bytes(&[7u8; 32]).unwrap();
+        let rseed = (0u8..=255)
+            .find_map(|b| RandomSeed::from_bytes([b; 32], &rho).into_option())
+            .expect("rseed");
+        let note = orchard::Note::from_parts(
+            fvk.address_at(0u32, orchard::keys::Scope::External),
+            orchard::value::NoteValue::from_raw(NOTE_VALUE),
+            rho,
+            rseed,
+            NoteVersion::V3,
+        )
+        .unwrap();
+        let witness = orchard::tree::MerklePath::from_parts(
+            0,
+            [orchard::tree::MerkleHashOrchard::from_bytes(&[0u8; 32]).unwrap(); 32],
+        );
+        let anchor = witness.root(note.commitment().into());
+        let recipient = fvk.address_at(1u32, orchard::keys::Scope::External);
+        let make = |pay: u64| {
+            let mut b = Builder::new(
+                params(true),
+                BlockHeight::from_u32(100),
+                BuildConfig::Standard {
+                    sapling_anchor: None,
+                    orchard_anchor: None,
+                    ironwood_anchor: Some(anchor),
+                    orchard_padding: BundlePadding::DEFAULT,
+                    ironwood_padding: BundlePadding::DEFAULT,
+                },
+            );
+            b.propose_version::<zip317::FeeRule>(TxVersion::V6)
+                .expect("V6");
+            b.add_ironwood_spend::<zip317::FeeRule>(fvk.clone(), note, witness.clone())
+                .expect("ironwood spend");
+            b.add_ironwood_output::<zip317::FeeRule>(
+                Some(fvk.to_ovk(orchard::keys::Scope::External)),
+                recipient,
+                Zatoshis::const_from_u64(pay),
+                MemoBytes::empty(),
+            )
+            .expect("payment");
+            b
+        };
+        let fee = u64::from(
+            make(1)
+                .get_fee(&zip317::FeeRule::standard())
+                .expect("fee"),
+        );
+        let pczt = make(NOTE_VALUE - fee)
+            .build_for_pczt(
+                rand010::rand_core::UnwrapErr(rand010::rngs::SysRng),
+                &zip317::FeeRule::standard(),
+            )
+            .expect("build")
+            .pczt_parts;
+        let pczt = Creator::build_from_parts(pczt).expect("creator");
+        let pczt = IoFinalizer::new(pczt).finalize_io().expect("finalize");
+        use pczt::roles::redactor::Redactor;
+        let pczt = Redactor::new(redact_for_signer(pczt))
+            .redact_ironwood_with(|mut o| {
+                o.clear_anchor();
+                o.redact_actions(|mut a| {
+                    a.clear_cmx();
+                    a.replace_enc_ciphertext_with_memo_plaintext([0u8; 512]);
+                });
+            })
+            .finish();
+        pczt.serialize().expect("serialize")
+    }
+
+    fn compact_request(raw: &[u8]) -> Vec<u8> {
+        let mut request = vec![0x53, 0x04, 0x05];
+        request.extend_from_slice(raw);
+        request
+    }
+
+    fn contribution_count(response: &[u8]) -> usize {
+        assert_eq!(response[2], 0x07, "compact single response");
+        let ver_len = response[3] as usize;
+        let at = 4 + ver_len;
+        u16::from_le_bytes([response[at], response[at + 1]]) as usize
+    }
+
+    /// Public test mnemonic that does not own [MNEMONIC]'s notes.
+    const OTHER_MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon \
+                                  abandon abandon abandon abandon about";
+
+    #[test]
+    fn zafu_compact_send_and_near_deposit_sign_for_the_owning_pocket() {
+        const MODULE: &[u8] =
+            include_bytes!("../../../android/src/main/assets/modules/module0.wasm");
+        for account in [0u32, 3, 9] {
+            let send = compact_request(&shielded_send_pczt(account));
+            let signed = super::module_sign_request(MODULE, &send, MNEMONIC, 0).unwrap_or_else(|e| {
+                panic!("simple send account {} refused: {:?}", account, e)
+            });
+            assert!(
+                signed.mainnet,
+                "simple send account {} must be mainnet",
+                account
+            );
+            assert!(
+                contribution_count(&signed.response) >= 1,
+                "simple send account {} authorized nothing",
+                account
+            );
+
+            for p2sh in [false, true] {
+                let raw = near_deposit_pczt(account, p2sh);
+                let request = compact_request(&raw);
+                let signed = super::module_sign_request(MODULE, &request, MNEMONIC, 0)
+                    .unwrap_or_else(|e| {
+                        panic!(
+                            "near deposit account {} p2sh {} refused: {:?}",
+                            account, p2sh, e
+                        )
+                    });
+                assert!(
+                    signed.mainnet,
+                    "near deposit account {} must be mainnet",
+                    account
+                );
+                assert!(
+                    contribution_count(&signed.response) >= 1,
+                    "near deposit account {} p2sh {} authorized nothing",
+                    account, p2sh
+                );
+            }
+        }
+
+        let send = compact_request(&shielded_send_pczt(0));
+        let refused = match super::module_sign_request(MODULE, &send, OTHER_MNEMONIC, 0) {
+            Ok(_) => panic!("a different phrase must not authorize the send"),
+            Err(e) => format!("{e:?}"),
+        };
+        assert!(
+            refused.contains("authorized no action"),
+            "wrong phrase on a send must be the empty-authorization refusal, got {}",
+            refused
+        );
+        let deposit = compact_request(&near_deposit_pczt(0, false));
+        let refused = match super::module_sign_request(MODULE, &deposit, OTHER_MNEMONIC, 0) {
+            Ok(_) => panic!("a different phrase must not authorize the deposit"),
+            Err(e) => format!("{e:?}"),
+        };
+        assert!(
+            refused.contains("authorized no action"),
+            "wrong phrase on a deposit must be the empty-authorization refusal, got {}",
+            refused
+        );
+    }
 }

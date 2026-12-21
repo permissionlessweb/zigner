@@ -70,27 +70,35 @@ class ScanViewModel : ViewModel() {
 		ServiceLocator.uniffiInteractor
 	private val seedRepository: SeedRepository by lazy { ServiceLocator.activityScope!!.seedRepository }
 
-	/** Get first available seed phrase for auth signing */
+	/**
+	 * The key set the user has open. Seed names are stored sorted, so the
+	 * first name is not that key set when the device holds more than one.
+	 * Zcash PCZT signing used to authorize with that first phrase while the
+	 * home screen showed the open one, and every Zafu request then failed
+	 * as the wrong wallet.
+	 */
+	private suspend fun openSeedName(names: Array<String>): String? {
+		val preferred = ServiceLocator.preferencesRepository.getLastSelectedSeed()
+		return net.rotko.zigner.domain.selectOpenSeedName(names, preferred)
+	}
+
+	/** Phrase for the open key set. Auth runs here, once, at Approve & Sign. */
 	suspend fun getFirstSeedPhrase(): String {
 		return when (val result = seedRepository.getAllSeeds()) {
-			is RepoResult.Success -> result.result.values.firstOrNull() ?: ""
+			is RepoResult.Success -> {
+				val name = openSeedName(result.result.keys.toTypedArray()) ?: return ""
+				result.result[name] ?: ""
+			}
 			is RepoResult.Failure -> ""
 		}
 	}
 
-	/** Get first available seed name (NOT phrase) for display before signing.
-	 *  Map iteration is unspecified on multi-seed devices; showing the chosen
-	 *  name on-screen makes "which key is about to sign" visible to the user.
+	/** Name of the key set [getFirstSeedPhrase] will sign with.
+	 *  Display-only: the name is not a secret. Read it from the cached
+	 *  non-auth source so review does not prompt; auth runs at Approve & Sign.
 	 */
 	suspend fun getFirstSeedName(): String {
-		// Display-only: the seed NAME is not a secret (already shown without auth
-		// on the key list, e.g. KeySetDetailsViewModel). Read it from the cached
-		// non-auth source so the summarize/review step does NOT trigger a PIN /
-		// biometric prompt - auth must fire exactly once, at Approve & Sign.
-		// lastKnownSeedNames is populated at unlock (ResetUseCase.totalRefreshDbExist
-		// -> getSeedNames) and stays sorted, matching the seed getFirstSeedPhrase
-		// selects (getAllSeeds().values.firstOrNull() over the same sorted order).
-		return seedRepository.getLastKnownSeedNames().firstOrNull() ?: ""
+		return openSeedName(seedRepository.getLastKnownSeedNames()) ?: ""
 	}
 	private val importKeysRepository: ImportDerivedKeysRepository by lazy {
 		ImportDerivedKeysRepository(seedRepository)
@@ -816,7 +824,8 @@ class ScanViewModel : ViewModel() {
 	}
 
 	/**
-	 * Get the first available seed phrase, or show error and return null.
+	 * Phrase for the open key set. The stored names are sorted, so the
+	 * first phrase is a different key set when the device holds more than one.
 	 */
 	private suspend fun getSeedPhrase(): String? {
 		return when (val seeds = seedRepository.getAllSeeds()) {
@@ -829,14 +838,17 @@ class ScanViewModel : ViewModel() {
 				null
 			}
 			is RepoResult.Success -> {
-				val phrase = seeds.result.values.firstOrNull()
-				if (phrase == null) {
+				val name = openSeedName(seeds.result.keys.toTypedArray())
+				val phrase = name?.let { seeds.result[it] }
+				if (phrase.isNullOrEmpty()) {
 					transactionError.value = LocalErrorSheetModel(
 						title = "No seed found",
 						subtitle = "No seed phrase available for signing"
 					)
+					null
+				} else {
+					phrase
 				}
-				phrase
 			}
 		}
 	}
