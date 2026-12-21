@@ -31,6 +31,7 @@ import net.rotko.zigner.components.qrcode.QrPlaybackSpeedSlider
 import net.rotko.zigner.domain.Callback
 import net.rotko.zigner.domain.QrPlaybackSpeed
 import net.rotko.zigner.domain.decodeHex
+import net.rotko.zigner.domain.loadReviewedSeed
 import net.rotko.zigner.domain.module.ProtocolModule
 import net.rotko.zigner.ui.theme.*
 import io.parity.signer.uniffi.ErrorDisplayed
@@ -72,14 +73,19 @@ internal const val MODULE_WRONG_ACCOUNT_MESSAGE =
 internal const val MODULE_CANNOT_SIGN_MESSAGE =
 	"The Zigner module could not sign this request."
 
-internal fun moduleSigningErrorMessage(detail: String): String {
+internal fun moduleSigningErrorMessage(detail: String, signingSeedName: String = ""): String {
 	val lower = detail.lowercase()
 	return if (
 		"authorized no action" in lower ||
 		"wrong account" in lower ||
 		"wrong wallet" in lower
 	) {
-		MODULE_WRONG_ACCOUNT_MESSAGE
+		if (signingSeedName.isBlank()) {
+			MODULE_WRONG_ACCOUNT_MESSAGE
+		} else {
+			"Active key set '$signingSeedName' does not own these spends. " +
+				"Switch to the owning key set and scan again."
+		}
 	} else {
 		MODULE_CANNOT_SIGN_MESSAGE
 	}
@@ -92,7 +98,8 @@ fun ModulePcztScreen(
 	// request is read from these instead of payloadHex and the answer goes
 	// back as ur:zcash-batch-sig-result.
 	keystoneBatchUrParts: List<String>? = null,
-	getSeedPhrase: suspend () -> String,
+	// Loads the phrase for exactly the key set named; empty refuses to sign.
+	getSeedPhrase: suspend (seedName: String) -> String,
 	getSeedName: suspend () -> String,
 	onDone: Callback,
 	modifier: Modifier = Modifier,
@@ -113,8 +120,8 @@ fun ModulePcztScreen(
 	// (tx_type 0x07/0x08) - the ~20x QR return shrink for compact requests.
 	var compactResponse by remember { mutableStateOf(false) }
 	var currentFrameIdx by remember { mutableStateOf(0) }
-	// Captured at summarize time so the on-screen identity matches the seed
-	// that will sign (see ZcashPcztScreen for rationale).
+	// Captured at summarize time and passed back unchanged at Approve & sign,
+	// so the key set that signs is exactly the one shown on review.
 	var signingSeedName by remember { mutableStateOf("") }
 	// where the signer starts looking: it signs as the account the spends
 	// belong to (a zafu pocket), whatever is passed here
@@ -213,7 +220,8 @@ fun ModulePcztScreen(
 							state = ModulePcztState.SIGNING
 							scope.launch {
 								try {
-									val seedPhrase = getSeedPhrase()
+									// Sign with the key set the review named, never a re-resolved one.
+									val seedPhrase = loadReviewedSeed(signingSeedName, getSeedPhrase)
 									if (seedPhrase.isEmpty()) {
 										errorDetail = "no seed phrase available"
 										errorIsSigning = true
@@ -354,7 +362,7 @@ fun ModulePcztScreen(
 						Spacer(modifier = Modifier.height(8.dp))
 						Text(
 							text = if (errorIsSigning) {
-								moduleSigningErrorMessage(errorDetail)
+								moduleSigningErrorMessage(errorDetail, signingSeedName)
 							} else {
 								MODULE_CANNOT_PARSE_MESSAGE
 							},

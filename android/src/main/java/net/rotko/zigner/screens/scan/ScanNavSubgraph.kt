@@ -184,7 +184,7 @@ fun ScanNavSubgraph(
 	} else if (modulePcztPayload.value != null) {
 		ModulePcztScreen(
 			payloadHex = modulePcztPayload.value!!,
-			getSeedPhrase = { scanViewModel.getFirstSeedPhrase() },
+			getSeedPhrase = { seedName -> scanViewModel.getSeedPhraseFor(seedName) },
 			getSeedName = { scanViewModel.getFirstSeedName() },
 			modifier = Modifier.statusBarsPadding(),
 			onDone = { scanViewModel.modulePcztPayload.value = null },
@@ -193,7 +193,7 @@ fun ScanNavSubgraph(
 		ModulePcztScreen(
 			payloadHex = "",
 			keystoneBatchUrParts = zcashSignBatchParts.value!!,
-			getSeedPhrase = { scanViewModel.getFirstSeedPhrase() },
+			getSeedPhrase = { seedName -> scanViewModel.getSeedPhraseFor(seedName) },
 			getSeedName = { scanViewModel.getFirstSeedName() },
 			modifier = Modifier.statusBarsPadding(),
 			onDone = { scanViewModel.zcashSignBatchUrParts.value = null },
@@ -201,7 +201,7 @@ fun ScanNavSubgraph(
 	} else if (zcashPcztParts.value != null) {
 		ZcashPcztScreen(
 			urParts = zcashPcztParts.value!!,
-			getSeedPhrase = { scanViewModel.getFirstSeedPhrase() },
+			getSeedPhrase = { seedName -> scanViewModel.getSeedPhraseFor(seedName) },
 			getSeedName = { scanViewModel.getFirstSeedName() },
 			modifier = Modifier.statusBarsPadding(),
 			onDone = { scanViewModel.zcashPcztUrParts.value = null },

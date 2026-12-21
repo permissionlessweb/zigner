@@ -82,16 +82,23 @@ class ScanViewModel : ViewModel() {
 		return net.rotko.zigner.domain.selectOpenSeedName(names, preferred)
 	}
 
-	/** Phrase for the open key set. Auth runs here, once, at Approve & Sign. */
-	suspend fun getFirstSeedPhrase(): String {
-		return when (val result = seedRepository.getAllSeeds()) {
-			is RepoResult.Success -> {
-				val name = openSeedName(result.result.keys.toTypedArray()) ?: return ""
-				result.result[name] ?: ""
-			}
+	/**
+	 * Phrase for one named key set, and only that key set. Auth runs here, at
+	 * Approve & Sign. Decrypts a single seed: [SeedRepository.getAllSeeds]
+	 * would decrypt every key set on the device into heap memory just to use
+	 * one. Fails closed (empty) when [seedName] is blank, no longer stored,
+	 * or auth fails; never falls back to another key set.
+	 */
+	suspend fun getSeedPhraseFor(seedName: String): String {
+		if (seedName.isBlank() || !seedRepository.getLastKnownSeedNames().contains(seedName)) return ""
+		return when (val result = seedRepository.getSeedPhraseForceAuth(seedName)) {
+			is RepoResult.Success -> result.result
 			is RepoResult.Failure -> ""
 		}
 	}
+
+	/** Phrase for the open key set, for callers that show no key-set review label. */
+	suspend fun getFirstSeedPhrase(): String = getSeedPhraseFor(getFirstSeedName())
 
 	/** Name of the key set [getFirstSeedPhrase] will sign with.
 	 *  Display-only: the name is not a secret. Read it from the cached
@@ -826,30 +833,25 @@ class ScanViewModel : ViewModel() {
 	/**
 	 * Phrase for the open key set. The stored names are sorted, so the
 	 * first phrase is a different key set when the device holds more than one.
+	 * Decrypts only that key set.
 	 */
 	private suspend fun getSeedPhrase(): String? {
-		return when (val seeds = seedRepository.getAllSeeds()) {
-			is RepoResult.Failure -> {
-				Timber.e(TAG, "Failed to get seeds: ${seeds.error}")
-				transactionError.value = LocalErrorSheetModel(
+		val name = getFirstSeedName()
+		val phrase = getSeedPhraseFor(name)
+		if (phrase.isEmpty()) {
+			transactionError.value = if (name.isEmpty()) {
+				LocalErrorSheetModel(
+					title = "No seed found",
+					subtitle = "No seed phrase available for signing"
+				)
+			} else {
+				LocalErrorSheetModel(
 					title = "Signing error",
 					subtitle = "Could not access seed phrases"
 				)
-				null
 			}
-			is RepoResult.Success -> {
-				val name = openSeedName(seeds.result.keys.toTypedArray())
-				val phrase = name?.let { seeds.result[it] }
-				if (phrase.isNullOrEmpty()) {
-					transactionError.value = LocalErrorSheetModel(
-						title = "No seed found",
-						subtitle = "No seed phrase available for signing"
-					)
-					null
-				} else {
-					phrase
-				}
-			}
+			return null
 		}
+		return phrase
 	}
 }

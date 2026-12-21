@@ -32,6 +32,7 @@ import net.rotko.zigner.components.base.SecondaryButtonWide
 import net.rotko.zigner.components.base.SignerDivider
 import net.rotko.zigner.components.qrcode.QrPlaybackSpeedSlider
 import net.rotko.zigner.domain.Callback
+import net.rotko.zigner.domain.loadReviewedSeed
 import net.rotko.zigner.domain.QrPlaybackSpeed
 import net.rotko.zigner.ui.theme.*
 import io.parity.signer.uniffi.ZcashPcztInspection
@@ -94,7 +95,8 @@ private fun hasUnverifiedValueSpend(insp: ZcashPcztInspection): Boolean =
 @Composable
 fun ZcashPcztScreen(
 	urParts: List<String>,
-	getSeedPhrase: suspend () -> String,
+	// Loads the phrase for exactly the key set named; empty refuses to sign.
+	getSeedPhrase: suspend (seedName: String) -> String,
 	getSeedName: suspend () -> String,
 	onDone: Callback,
 	modifier: Modifier = Modifier,
@@ -256,7 +258,8 @@ fun ZcashPcztScreen(
 							state = PcztState.SIGNING
 							scope.launch {
 								try {
-									val seedPhrase = getSeedPhrase()
+									// Sign with the key set the review named, never a re-resolved one.
+									val seedPhrase = loadReviewedSeed(signingSeedName, getSeedPhrase)
 									if (seedPhrase.isEmpty()) {
 										errorMsg = "No seed phrase available"
 										state = PcztState.ERROR

@@ -2,6 +2,7 @@ package net.rotko.zigner.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
 class OpenSeedTest {
@@ -35,32 +36,50 @@ class OpenSeedTest {
 	}
 
 	/**
-	 * The review label and the phrase must be the same key set. Every
-	 * preferred name, including ones that sort after the first, has one
-	 * answer for both.
+	 * Review-to-sign binding. The review screen shows the open key set once;
+	 * Approve & sign loads exactly the name that was shown. If the open key set
+	 * changes while the review is on screen, signing still uses the reviewed
+	 * name, and a blank review name signs nothing.
 	 */
 	@Test
-	fun reviewNameAndSigningNameStayTheSame() {
-		val preferred = listOf("Brick", "Penumbra", "Terp", "Zafu", null)
-		for (order in names.toList().permutations()) {
-			val stored = order.toTypedArray()
-			for (open in preferred) {
-				val shown = selectOpenSeedName(stored, open)
-				val signed = selectOpenSeedName(stored, open)
-				assertEquals(shown, signed)
-				if (open != null && stored.contains(open)) {
-					assertEquals(open, signed)
-				} else {
-					assertEquals(stored.first(), signed)
-				}
-			}
-		}
-	}
-}
+	fun signingUsesTheReviewedKeySetEvenIfTheOpenKeySetChanges() = runTest {
+		val reviewed = selectOpenSeedName(names, "Terp")
+		assertEquals("Terp", reviewed)
 
-private fun <T> List<T>.permutations(): List<List<T>> {
-	if (size <= 1) return listOf(this)
-	return flatMapIndexed { index, item ->
-		(filterIndexed { i, _ -> i != index }).permutations().map { listOf(item) + it }
+		// The user opens another key set after the review was drawn.
+		val openNow = selectOpenSeedName(names, "Brick")
+		assertEquals("Brick", openNow)
+
+		val requested = mutableListOf<String>()
+		val loaded = loadReviewedSeed(reviewed ?: "") { name ->
+			requested += name
+			"phrase of $name"
+		}
+		assertEquals(listOf("Terp"), requested)
+		assertEquals("phrase of Terp", loaded)
 	}
+
+	@Test
+	fun blankReviewNameLoadsNothing() = runTest {
+		val requested = mutableListOf<String>()
+		val loaded = loadReviewedSeed("") { name ->
+			requested += name
+			"phrase of $name"
+		}
+		assertEquals(emptyList<String>(), requested)
+		assertEquals("", loaded)
+		assertEquals("", loadReviewedSeed("   ") { "phrase" })
+	}
+
+	@Test
+	fun failedLookupDoesNotFallBackToAnotherKeySet() = runTest {
+		val requested = mutableListOf<String>()
+		val loaded = loadReviewedSeed("Penumbra") { name ->
+			requested += name
+			"" // missing, removed, or auth refused
+		}
+		assertEquals(listOf("Penumbra"), requested)
+		assertEquals("", loaded)
+	}
+
 }

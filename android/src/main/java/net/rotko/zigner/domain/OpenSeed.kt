@@ -10,3 +10,12 @@ package net.rotko.zigner.domain
  */
 fun selectOpenSeedName(names: Array<String>, preferred: String?): String? =
 	preferred?.takeIf { names.contains(it) } ?: names.firstOrNull()
+
+/**
+ * Loads the phrase for the key set the review screen showed. A blank reviewed
+ * name loads nothing, and the loader is asked for that one name only.
+ */
+suspend fun loadReviewedSeed(
+	reviewedSeedName: String,
+	loadPhrase: suspend (seedName: String) -> String,
+): String = if (reviewedSeedName.isBlank()) "" else loadPhrase(reviewedSeedName)
